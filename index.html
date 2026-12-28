@@ -752,6 +752,21 @@ ul{list-style:none;margin:0;padding:0}
 <div id="yks"></div><div id="lisa"><h3>Voi pyytää lisää tarvittaessa</h3><p id="lisat"></p></div><p class="miksi" id="miksi"></p><button class="kopio" id="kopioi">Kopioi tehtävä</button></div>
 </article>
 <style>
+#ajo{margin-top:14px;background:var(--card);border-radius:10px;padding:20px clamp(18px,4vw,36px)}#ajo h2{font-size:20px;line-height:1.2;margin-bottom:10px}
+#ajoform{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#ajoyks{flex:1 1 220px;min-height:48px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:inherit;font:inherit;font-weight:600;padding:4px 10px 2px}
+#ajo button{border:2px solid var(--ink);background:none;border-radius:8px;padding:7px 14px 4px;font-weight:600}#ajoform button{background:var(--blue)!important;border-color:var(--blue)!important;color:#fff;min-height:48px;padding-inline:22px!important}
+#ajo label{display:flex;gap:10px;align-items:center;min-height:44px;flex:1 1 100%}#ajo label input{width:22px;height:22px;accent-color:var(--blue)}#ajovihje{color:var(--mut);font-size:15px}
+#ajoehdotus{width:100%;margin-top:4px}#ajoviesti{font-weight:600}#ajokello{margin-top:16px}.ajovali{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+#ajonopeus{display:flex;gap:4px}#ajonopeus button{border-color:var(--line)}#ajonopeus button[aria-pressed=true]{background:var(--sel);color:var(--selink);border-color:var(--sel)}
+.ajorivi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding:12px 0 10px}.ajorivi>div{flex:1 1 210px}.ajorivi b,.ajorivi small,.ajorivi span{display:block}.ajorivi small{color:var(--mut);font-size:15px;line-height:1.3}.ajorivi span{font-size:16px;line-height:1.35;min-height:2.7em;font-variant-numeric:tabular-nums}
+.yks{min-width:34px;text-align:center;color:#fff;font:800 14px/1 Overpass,"Segoe UI",sans-serif;padding:6px 6px 3px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1.5px #14150f}
+</style>
+<section id="ajo" hidden aria-label="Yksiköt"><h2>Lähetä yksiköitä</h2>
+<form id="ajoform"><select id="ajoyks" aria-label="Yksikkö"></select><button>Lähetä</button><label><input type="checkbox" id="ajohaly" checked>Hälytysajo</label></form>
+<button id="ajoehdotus" type="button" hidden>Lähetä pelin ehdottamat</button><p id="ajovihje">Paljasta ratkaisu, niin voit lähettää pelin ehdottamat yksiköt yhdellä napilla.</p><p id="ajoviesti" role="status"></p>
+<div id="ajokello" hidden><div class="ajovali"><div id="ajonopeus" role="group" aria-label="Ajan nopeus"><button type="button" data-x="0">Tauko</button><button type="button" data-x="1">1x</button><button type="button" data-x="10">10x</button><button type="button" data-x="60">60x</button></div><button type="button" id="ajopalauta">Palauta kaikki</button></div></div>
+<div id="ajolista" style="margin-top:12px"></div></section>
+<style>
 #kform{margin-top:14px;background:var(--card);border-radius:10px;padding:20px clamp(18px,4vw,36px)}
 #kform h2{font-size:20px;line-height:1.2;margin-bottom:10px}
 #merkit{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
@@ -1219,7 +1234,7 @@ function linjalta(c,ls,max){ // satunnainen kohta tieltä tai radalta kunnan lä
   return o.length?pick(o):null;
 }
 function sijoita(k,p,kohde){
-  const c=wpick(ASUTUS[k[0]],x=>x[2]+1),et=(a,b,ok)=>{for(let i=0;i<160;i++){const q=siirra(c,a+(b-a)*(i/160)+Math.random()*(b-a)*.25);if(ok(...q))return q}};
+  const c=wpick(ASUTUS[k[0]],x=>x[2]+1),et=(a,b,ok)=>{for(let i=0;i<160;i++){const q=siirra(c,a+(b-a)*(i/160)+Math.random()*(b-a)*.25);if(ok(...q)&&!KARTTA.naap.some(r=>sis(q[1],q[0],r)))return q}};
   const kuiva=(y,x)=>maalla(y,x)&&!jarvella(y,x),iso=c[2]>20000?2.5:c[2]>4000?1.3:.7;let q;
   if(p==='lk')q=KENTAT[k[0]];
   else if(p==='tu'||p==='su')q=ERIKOIS[k[0]];
@@ -1361,6 +1376,361 @@ function luo(ala,pakko,vain){
   const kys=taytto(s[9]).split(';').map(x=>[KYS[x.slice(0,2)],x.slice(3).replace(/^(\d+) krs/,(_,n)=>Math.max(+n,krs)+' krs')]);
   return{id:uid(),pohja:s[6],ala,koodi:s[0],nimi:KOODIT[s[0]],kiir:s[1],osoite:os+', '+k[0],kunta:k[0],paikka:p,sij:sijoita(k,p,kohde),kohde,klo:String(h).padStart(2,'0')+'.'+String(ri(0,59)).padStart(2,'0'),kk:KUUT[kk-1],saa:(aste>0?'+':'')+aste+' °C, '+sa,teksti,kys,soittaja,miksi:s[8],...vaste(s[5],k,c),nahty:false};
 }
+/* Asemat: OpenStreetMap (ODbL), haettu 28.12.2026. * = VPK */
+const ASEMAT_RAAKA={"PE": "60.64 25.321 Mäntsälä;60.999 24.493 Hämeenlinna;65.009 25.495 Raksila;63.69 22.722 Pietarsaari;60.354 25.079 Korso*;60.721 26.453 Elimäki*;60.82 24.77 Ryttylä*;62.24 25.97;61.084 26.147 Vuolenkoski*;62.565 23.059;60.29 25.364 Hangelby*;61.503 26.479 Pertunmaa;62.73 22.592 Ilmajoki;60.811 23.77 Tammela;62.095 30.147;62.082 25.143 Koskenpää*;60.204 23.104 Perniö*;66.127 28.156 Posio;65.015 24.735 Hailuoto;61.277 21.58 Kuivalahti*;62.969 21.191 Bergö*;62.428 28.632 Heinävesi;60.415 27.422;66.563 24.431;61.769 23.057 Ikaalinen;62.66 29.813;60.616 26.194 Lapinjärvi*;60.199 21.896 Nauvo*;61.057 28.238 Tirilä*;60.307 25.519;61.151 23.687 Kylmäkoski*;60.682 26.033 Porlammi*;60.85 25.162 Lappila;60.815 23.614 Forssa;63.404 22.654;63.511 22.517;60.796 23.275;63.598 22.802;63.768 24.245;63.595 23.045 Ähtävä;61.436 29.346 Simpele*;63.104 21.886 Skatila*;63.12 21.71 Sepänkylä;61.879 23.729 Kuru;63.979 28.008;60.168 24.188 Siuntio*;60.722 22.592 Pöytyä*;60.689 26.796 Anjala*;60.529 24.238 Karkkila;62.804 23.524;60.663 25.845 Myrskylä;64.938 25.374;60.481 25.375 Pornainen*;60.918 26.611 Kuusankoski;60.422 25.593;60.899 24.597;62.645 29.233;60.902 27.114;62.629 26.285 Konnevesi;61.052 26.477 Jaala*;60.541 22.22 Rusko;65.361 26.999 Pudasjärvi;64.127 29.519 Kuhmo;61.781 23.218 Itä-Ikaalinen*;61.253 22.346 Kokemäki;60.443 26.038;60.347 25.849;62.255 25.843 Vaajakoski;62.027 24.618 Mänttä;60.568 26.05 Liljendal*;60.387 23.962 Nummi*;60.583 26.247 VPK*;60.651 27.077 Metsäkylä*;60.965 22.161 Honkilahti*;62.21 23.18 Kihniö;66.041 24.019 Karunki;68.658 27.535 Ivalo;63.899 23.913;60.008 23.654;60.318 23.818 Sammatti*;62.613 29.554;61.117 26.97;60.377 23.585;60.462 23.553;60.267 23.453 Kisko*;61.052 24.369 Hattula*;59.986 23.032 Bromarv*;61.06 27.807;63.24 29.256;62.913 28.145;62.132 27.467;62.019 27.206;62.495 30.25 Kiihtelysvaara;61.827 23.941 Murole*;60.318 22.423 Lielahti*;61.695 29.68;60.312 24.964 Lentoasema 1;60.221 21.361 Houtskari*;60.569 21.966 Lemu*;63.371 27.4;62.974 28.495;62.652 30.939 Ilomantsi;64.35 26.28;64.664 25.096;64.761 26.415;61.199 27.684 Savitaipale;60.684 21.712 Vehmaa*;66.378 26.679 Vanttauskoski;67.597 24.139 Äkäslompolo;61.797 25.704 Luhanka;60.524 24.549 Vihtijärvi*;62.403 23.892 Killinkoski*;67.965 23.684 Muonio;60.668 22.26 Valpperi*;60.56 22.109 Masku;60.574 21.866 Askainen*;60.625 21.907 Mietoinen;61.338 24.271 Onkkaala*;60.951 22.864 Alastaro*;60.88 26.704 Kouvola;63.076 27.653 Siilinjärvi;60.7 22.758 Karinainen*;61.816 22.378 Kankaanpää;60.878 22.415 Yläne;60.386 23.125 Salo*;62.818 23.943 Lehtimäki;60.93 25.527 Hakosilta-Nostava*;60.893 25.473 Herrala*;61.062 25.682 Vesikansa*;61.02 25.16 Koski*;61.629 23.839 Teisko;60.452 22.694 Paimio;60.316 25.717 Vessö*;60.125 19.949 Strandnäs*;60.252 19.91 Finström*;63.216 28.06 Nilsiä;61.064 22.51 Vuorenmaa*;61.112 28.486 Joutseno;62.98 25.27 Kannonkoski;62.139 22.567 Karvia*;63.121 25.076 Kivijärvi;60.428 22.387 Krossi;60.27 24.015 Paloniemi*;62.637 23.819 Töysä;60.723 24.785 Riihimäki*;62.299 21.455 Tiukka;62.869 24.214 Soini;64.286 25.873 Pulkkila;63.725 23.037 Kruunupyy;67.53 24.306 Ylläsjärvi;60.29 24.865 Vantaankoski;60.449 22.262 Turku*;60.41 25.174 Talma*;60.323 24.921 Lentoasema 3;61.051 28.202 Lappeenranta*;60.308 24.959 Vantaan pelastuskeskus;60.313 24.991 Ruskeasanta;60.217 24.957 Käpylä;60.246 24.445 Navala*;60.13 23.543 Fiskars*;60.185 24.951 Keskuspelastusasema;62.854 29.366;60.396 23.13 Salo;61.2 21.727 Eurajoki;60.681 21.463 Lokalahti*;66.643 25.472 Sinettä;60.944 25.819 Villähde*;60.227 25.124 Mellunkylä;63.845 23.124 Kokkola;60.62 23.518;60.418 24.32;67.285 28.177 Savukoski;60.194 24.605 Kauklahti*;61.481 21.783 Pori;65.847 24.175 Tornio;60.441 22.32 Jaani;61.297 23.638 Vesilahti*;60.889 26.359 Iitti*;65.795 24.536 Keminmaa;65.743 24.589 Kemi;63.248 22.846 Alahärmä;60.221 24.807 Leppävaara;62.975 23.02 Lapua;60.866 25.261 Järvelä*;64.077 24.21 Rautio;65.042 25.449 Oulu*;60.461 24.813 Nurmijärvi;64.673 24.488 Raahe;63.862 23.45 Kälviä;64.466 24.259 Pyhäjoki;62.269 25.773 Seppälä;63.674 27.526 Sonkajärvi;63.143 22.251 Vöyri*;63.605 24.933 Reisjärvi;63.033 21.79;60.915 26.766 Valkeala;62.931 26.414 Vesanto;68.902 27.009;62.265 24.697;69.908 27.04 Utsjoki;62.613 21.473 Övermark;61.075 25.012 Lammi;60.94 26.602 Voikkaa;65.13 25.773 Kiiminki;60.527 27.546;62.83 22.91 Nurmo;60.21 24.638 Mikkelä;63.359 27.753 Varpaisjärvi;63.159 27.307 Maaninka;61.363 21.622 Luvia*;60.951 27.749 Jurvala;65.596 25.197;61.213 28.803 Imatra;65.67 25.069 Simo;61.349 25.27 Padasjoki;60.131 20.667 Sottunga*;60.251 24.768 Pitkäjärvi*;60.392 25.608 Porvoo;60.089 24.378;66.564 25.839;60.933 25.972 Nastola;61.564 25.189;63.153 21.812 Koivulahti;60.565 25.133 Ohkola*;63.364 23.484 Evijärvi;60.527 25.582 Askola;61.534 28.185 Puumala;64.908 25.526 Kempele;61.435 21.888 Ulvila;66.725 27.39 Kemijärvi;63.043 24.568 Kyyjärvi;64.276 24.816 Oulainen;60.49 26.536 Pyhtää*;60.89 25.701 Pennala*;60.16 21.563 Korppoo;61.731 24.794;64.404 27.832 Paltamo;60.485 26.917 Kotka;60.274 24.423 Veikkola*;68.416 27.405 Saariselkä;62.628 27.134 Suonenjoki;61.861 24.821;60.273 25.283 Gumbo*;61.675 24.351 Orivesi;60.474 23.986 Pusula;65.574 28.244 Taivalkoski;60.806 21.414 Uusikaupunki;60.705 27.004 Liikkala*;64.217 27.726 Kajaani;67.019 27.255 Pyhätunturi;60.718 24.449;61.116 24.832 Tuulos;61.57 23.596 Ylöjärvi*;60.117 20.255 Lumparland*;60.343 22.692;65.162 25.365 Haukipudas;60.586 22.888;68.443 22.508 Karesuvanto;61.103 21.842 Lappi;60.518 23.213 Kuusjoki;60.646 25.575 Pukkila;63.211 24.428;60.499 25.068 Järvenpää;60.324 24.96 Lentoasema 2;62.185 27.818 Joroinen;64.503 28.218 Ristijärvi;62.801 30.151 Eno;60.374 21.947 Rymättylä*;61.914 25.159 Jämsänkoski;61.488 23.349;66.834 28.673 Salla;62.804 28.496 Tuusniemi;60.666 26.774;62.786 21.192;63.552 23.513 Teerijärvi*;61.223 21.976 Panelia*;62.618 22.393 Kurikka;60.398 25.992;60.412 25.884;60.787 24.531 Vähikkälä;60.893 24.302 Renko;60.821 21.553 Kalanti*;61.602 29.479 Särkisalmi*;62.897 26.969 Karttula;59.842 23.2 Tvärminne*;61.026 21.69 Kodisjoki;64.145 25.365 Haapavesi;65.925 26.527 Ranua;60.147 23.84;67.107 27.515 Pelkosenniemi;60.122 24.412 Kirkkonummi*;61.681 27.254 Mikkeli;63.097 23.055 Kauhava;67.66 24.9;67.344 23.83 Kolari;66.86 25.462 Meltaus;60.464 26.929 Kotkansaari;60.766 26.782;69.399 25.85 Karigasniemi;61.041 28.112;69.046 20.802 Kilpisjärvi;66.34 26.884;61.106 25.934 Vierumäki*;60.616 24.852 Hyvinkää;66.17 29.122 Ruka;60.201 24.338 Evitskog*;60.07 23.684;59.986 23.492;60.26 20.775 Kumlinge*;61.092 24.135 Kalvola*;61.043 22.429;62.954 21.561 Maalahti;63.873 27.432 Sukeva;62.776 22.893 Seinäjoki;60.797 23.479 Jokioinen;61.329 22.924 Sastamala;60.748 24.745 Riihimäki;62.294 27.161 Pieksämäki;61.418 26.871;60.238 23.712 Karjalohja*;62.494 27.792 Leppävirta;61.346 24.483 Aitoo*;60.438 25.367 Laukkoski*;60.648 22.586 Aura;64.025 23.504 Lohtaja;60.51 22.261;63.481 23.008 Purmo;62.758 29.859;64.81 26.02 Muhos;62.957 26.76 Tervo;61.673 21.636 Ahlainen*;62.218 25.73 Ristonmaa;61.789 28.365 Sulkava;65.372 25.843 Yli-Ii;60.303 25.395 Box*;60.917 24.566 Janakkala;60.547 21.365 Kustavi*;61.319 22.775 Kiikka;62.779 25.805 Konginkangas*;61.8 24.371;64.681 28.463 Hyrynsalmi;62.77 28.007;62.937 22.509 Ylistaro;61.987 26.645 Kangasniemi;61.864 21.5 Merikarvia;60.237 19.979 Godby*;60.223 20.167 Sund*;60.447 22.254 Turun keskuspaloasema;60.215 24.484 Oitbacka*;60.318 25.059 Havukoski;63.681 28.812 Valtimo;62.622 26.831 Rautalampi;62.238 23.776 Virrat;62.264 25.171 Petäjävesi;63.925 24.978 Nivala;62.415 24.801 Multia;67.814 24.815 Levi;60.457 22.172 Artukainen;65.318 25.386 Ii;61.805 27.312 Hiirola*;62.279 21.37 Kristiinankaupunki;63.001 22.321 Isokyrö;61.494 23.535 Nokia;64.133 28.358 Sotkamo;60.407 22.372 Kaarina;59.927 20.908 Kökar*;60.473 22.065 Luolala;60.499 22.234 Kuninkoja;60.373 22.183 Satava-Kakskerta;60.511 22.287 Kärsämäki;60.487 22.403 Lieto;63.146 22.797;60.428 22.521 Piikkiö;64.882 28.917 Suomussalmi;60.18 24.548 Luoma*;62.098 30.113 Kitee;60.943 24.732 Heinäjoki*;64.764 25.626 Tyrnävä;60.129 24.695 Soukka-Suvisaaristo*;66.339 23.691 Ylitornio;63.479 23.782 Veteli;61.645 26.775 Hirvensalmi;60.532 25.101 Kellokoski*;63.064 28.323;63.554 23.714 Kaustinen;60.549 24.966 Jokela;61.297 23.497 Länsi-Vesilahti*;61.578 26.023 Hartola;60.418 21.045 Brändö*;59.897 22.517;66.371 25.376 Muurola*;63.229 23.63 Lappajärvi;70.082 27.872 Nuorgam;60.678 21.984 Mynämäki*;59.982 23.467 Tammisaari;61.332 22.505 Kauvatsa*;62.482 30.611;61.195 26.021;62.266 25.447 Kuohu*;62.538 29.368;60.583 22.747;60.325 24.283 Nummela;60.426 25.255 Paippinen*;60.223 24.024 Lohja;60.922 27.555;60.41 26.247 Valko*;60.839 23.019 Loimaa;60.489 25.868 Gammelby*;60.597 22.08 Nousiainen*;60.712 25.233 Sälinkää*;60.449 23.238 Perttelin*;60.349 23.272 Muurla*;60.111 24.446 Kirkkonummi;62.693 22.45 Koskenkorva;63.297 23.161 Kortesjärvi;60.069 20.101 Lemland*;65.032 26.145 Ylikiiminki;61.511 27.265 Ristiina;61.115 23.093;64.807 25.412;60.342 25.482 Kulloo*;62.133 24.505 Kolho;61.508 23.039;61.507 25.692;62.837 27.658 Petonen;61.468 22.202 Kullaa*;65.568 28.224 Taivalkoski;60.163 24.753 Matinkylä;62.253 26.199;64.509 25.645;60.61 22.302 Vahto*;60.231 24.861 Konala;62.171 29.205 Savonranta;61.408 24.724 Rautajärvi*;60.515 26.961 Karhula;63.489 28.307 Rautavaara;60.974 25.481;63.558 29.128 Nurmes;60.554 27.158 Hamina;60.239 24.392 Kylmälä*;63.172 26.331 Keitele;62.367 25.889 Vihtavuori;60.248 25.05 Malmi;60.16 24.921 Jätkäsaari;60.146 24.99 Suomenlinna;63.002 23.795 Alajärvi;62.671 24.806 Pylkönmäki;63.756 25.341 Haapajärvi;66.773 23.963 Pello;66.326 25.932 Kivitaipale;60.774 22.094 Karjala*;63.91 24.498 Sievi;63.572 27.194 Iisalmi;63.156 23.833 Vimpeli;63.648 26.594 Kiuruvesi;61.654 23.178 Hämeenkyrö;60.883 21.696 Laitila;61.896 29.822 Kesälahti;60.267 24.12 Ventelä*;61.704 23.261;62.886 27.626 Neulamäki;62.616 29.73 Joensuu;62.897 27.719 Itkonniemi;64.484 24.991 Vihanti;62.441 29.969 Hammaslahti;62.311 29.63;67.421 26.608 Sodankylä;61.877 28.846 Savonlinna;64.183 26.997 Vuolijoki;61.009 25.652 Niemi;60.814 25.747 Orimattila;61.307 22.144 Harjavalta;66.535 25.781 Saarenkylä;66.507 25.711 Rovaniemi;64.249 23.926 Kalajoki;61.069 23.618;62.426 22.176 Kauhajoki;61.141 23.801 Sotkia;60.442 24.707 Perttula*;61.266 22.408 Riste*;60.299 22.302 Parainen*;60.156 24.66 Espoonlahti;60.37 19.845 Geta*;60.927 21.342 Pyhämaa;64.562 26.859 Vaala;61.359 21.995 Nakkila;60.602 22.405 Paattinen*;61.204 22.087;61.113 22.377 Köyliö*;60.378 25.083 Savio*;61.128 22.299;61.048 22.35 Säkylä;59.936 23.301 Skogby*;60.396 25.067 Kerava-Tuusula;60.515 23.499 Hirvelä*;61.125 22.149;61.338 23.752 Lempäälä;61.232 23.118 Sammaljoki;60.208 24.741 Espoon keskuspaloasema;60.299 25.046 Tikkurila;63.322 30.007 Lieksa;61.581 21.53 Meri-Pori;60.999 21.995 Hinnerjoki*;63.003 21.671;60.457 26.188 Loviisa;60.94 23.153 Metsämaa*;61.074 23.571 Urjala*;61.202 22.703 Huittinen;60.096 23.528 Pohja*;62.475 21.395 Närpiö;60.253 20.37 Vårdö*;60.107 19.929 Maarianhamina;60.263 25.637;61.502 23.765 Tampereen keskuspaloasema;62.485 21.747 Teuva;60.059 24.023 Inkoo;61.457 22.021 Kaasmarkku*;62.391 26.434 Hankasalmi;62.307 27.869 Varkaus;61.451 23.703 Pirkkala;61.534 23.632 Teivo;61.448 23.854 Hervanta;61.338 23.686 Nurmi*;63.235 26.774 Pielavesi;61.979 24.063 Ruovesi;61.195 23.821 Akaa;61.485 23.969 Kangasala;61.109 21.514 Rauma;60.668 27.695 Miehikkälä*;61.597 22.582 Lavia;63.973 25.762 Kärsämäki;62.307 21.708 Karijoki;62.099 26.084 Toivakka;61.549 29.504 Parikkala;61.435 29.361 Simpele;61.33 27.451;60.978 25.672 Paavola;60.986 25.489 Keski-Hollola*;61.089 27.058 Tuohikotti*;61.66 22.293 Kairila;60.165 24.945 Erottaja;60.197 25.043 Herttoniemi;60.209 24.894 Haaga;60.233 25.079 Kontula;64.083 24.544 Ylivieska;62.495 22.76 Jalasjärvi;60.563 21.605;61.693 22.006;61.591 21.868 Noormarkku;63.453 22.438 Munsala;63.087 25.867 Viitasaari;62.603 25.741 Äänekoski;62.406 25.935 Laukaa;62.129 25.672 Muurame;62.14 25.778 Säynätsalo;62.017 25.563 Korpilahti;61.862 25.178 Jämsä;61.74 26.115 Joutsa;62.707 25.233 Saarijärvi;63.371 25.566 Pihtipudas;63.365 24.977 Kinnula;60.278 25.018 Suutarila;62.7 21.985 Jurva;60.561 24.2 Tuorila*;60.13 19.821 Gottby*;60.213 19.74 Hammarland*;60.047 20.478 Föglö*;60.278 20.07 Saltvik*;60.162 19.946 Jomala;62.881 24.844 Karstula;60.631 24.459 Läyliäinen;60.395 24.806 Klaukkala*;62.112 21.967 Isojoki;60.662 23.133 Koski Tl;63.708 23.889 Ullava;62.492 25.443 Uurainen;63.545 25.238 Muurasjärvi;60.584 27.703 Virojoki;60.799 27.999;66.094 24.82 Tervola;62.346 24.39 Pihlajavesi;60.441 23.045 Halikko;62.553 24.1 Ähtäri;62.594 23.602 Alavus;60.094 22.874 Förby*;61.474 24.322 Sahalahti*;63.212 22.053 Maksamaa;61.877 21.818;62.251 21.521 Lapväärtti;62.97 22.028 Laihia;61.897 27.853 Juva;63.055 22.109 Vähäkyrö;60.813 24.623;61.056 26.715 Selänpää*;61.134 23.828 Kurisjärvi;61.17 25.573 Asikkala;68.388 23.599;59.905 23.24 Lappohja*;62.73 29.028 Outokumpu;63.476 29.624 Viekki*;62.567 25.861 Suolahti;60.517 27.461 Klamila*;60.224 19.554;60.697 26.845 Inkeroinen*;61.476 23.78 Nekala;65.058 25.441 Linnanmaa;65.049 25.578 Ruskonselkä;60.209 25.147 Vuosaari;63.099 21.639 Vaasa", "PO": "60.122 24.439 Kirkkonummi;60.208 24.762 Espoo;64.221 27.725 Kajaani;60.395 25.669 Porvoo;61.126 21.49 Rauma;63.749 25.321 Haapajärvi;64.132 28.382 Sotkamo;63.321 30.024 Lieksa;61.339 22.911 Sastamala;60.471 25.091 Järvenpää;61.866 28.894 Savonlinna;61.481 23.499 Nokia;60.922 27.57 Luumäki;63.676 22.71 Pietarsaari;60.102 19.943 Maarianhamina;60.304 22.301 Parainen;66.497 25.73 Rovaniemi;62.3 27.151 Pieksämäki;59.982 23.441 Tammisaari;60.737 24.767 Riihimäki;61.689 27.271 Mikkeli;62.793 22.822 Seinäjoki;60.634 24.851 Hyvinkää;60.813 23.594 Forssa;61.464 24.074 Kangasala;61.77 23.066 Ikaalinen;62.263 24.708 Keuruu;62.604 29.789 Joensuu;66.772 23.963 Pello;67.673 24.881 Kittilä;62.243 25.755 Jyväskylä;62.586 23.614 Alavus;60.317 24.966 Helsinki-Vantaan lentoasema;64.256 23.948 Kalajoki;60.877 26.704 Kouvola;66.715 27.435 Kemijärvi;62.239 23.775 Virrat;64.128 29.522 Kuhmo;64.073 24.525 Ylivieska;65.359 26.994 Pudasjärvi;63.553 27.199 Iisalmi;61.192 28.776 Imatra;64.139 25.366 Haapavesi;60.465 24.807 Nurmijärvi;67.332 23.792 Kolari;66.833 28.672 Salla;64.808 25.993 Muhos;61.676 24.357 Orivesi;60.794 21.429 Uusikaupunki;63.076 25.857 Viitasaari;63.242 29.251 Juuka;61.265 24.034 Valkeakoski;63.067 28.333 Juankoski;64.883 28.913 Suomussalmi;66.112 28.164 Posio;62.894 27.666 Kuopio;60.457 26.189 Loviisa;61.057 28.192 Lappeenranta;62.603 25.741 Äänekoski;63.002 23.816 Alajärvi;60.851 23.052 Loimaa;62.415 22.171 Kauhajoki;63.548 23.696 Kaustinen;67.413 26.59 Sodankylä;62.271 21.396 Kristiinankaupunki;64.674 24.483 Raahe;65.978 29.168 Kuusamo;61.742 26.111 Joutsa;68.64 27.567 Ivalo;63.094 21.632 Vaasa;60.202 24.925 Pasila;60.385 23.134 Salo;60.968 25.619 Lahti;61.481 21.784 Pori;60.469 26.95 Kotka;65.735 24.572 Kemi;60.487 22.173 Raisio;65.848 24.15 Tornio;61.899 27.856 Juva;67.959 23.682 Muonio;63.543 29.143 Nurmes;62.972 23.003 Lapua;61.206 26.037 Heinola;62.672 30.926 Ilomantsi;63.848 23.134 Kokkola;62.316 27.868 Varkaus;60.249 24.06 Lohja;61.866 25.196 Jämsä;60.99 24.438 Hämeenlinna;61.259 22.348 Kokemäki;61.178 22.699 Huittinen;65.058 25.583 Oulu;60.292 25.053 Vantaa;61.477 23.781 Tampere;60.446 22.253 Turku", "EN": "61.253 22.346 Kokemäki;65.06 25.456 Linnanmaa;60.453 22.293 Turun yliopistollinen keskussairaala;64.145 25.363 Haapavesi;60.796 21.423 Vakka-Suomen sairaala;62.554 24.073 Ähtäri;62.772 22.819 Seinäjoen keskussairaala;61.506 23.815 Tays;62.303 27.15 Pieksämäen sairaala;61.064 28.211 Etelä-Karjalan keskussairaala;63.681 22.722 Pietarsaaren sairaala;61.474 21.78 Satasairaala;60.61 24.829 Hyvinkään sairaala;61.692 27.278 Mikkelin keskussairaala;62.592 29.779 Pohjois-Karjalan keskussairaala;65.008 25.519 Oulun yliopistollinen sairaala;66.492 25.774 Lapin keskussairaala;61.485 23.755 Hatanpään sairaala;61.131 21.524 Rauman sairaala;60.224 24.018 Lohjan sairaala;60.378 25.697 Porvoon sairaala;60.253 24.999 Malmin sairaala;60.747 24.744 Riihimäen sairaala;60.116 19.932 Ahvenanmaan keskussairaala;64.214 27.728 Kainuun keskussairaala;60.375 23.128 Salon sairaala;60.332 25.059 Peijaksen sairaala;62.273 21.404 Selkämeren sairaala;59.969 23.442 Raaseporin sairaala;61.271 24.032 Valkeakosken sairaala;60.478 26.912 Kymenlaakson keskussairaala;61.338 22.921 Sastamalan sairaala;63.845 23.108 Keski-Pohjanmaan keskussairaala;60.188 24.907 Meilahden sairaala;60.821 23.638 Forssan sairaala;61.871 28.852 Savonlinnan sairaala;60.222 24.688 Jorvin sairaala;62.898 27.648 Kuopion yliopistollinen sairaala;61.876 25.189 Jokilaakson sairaala;63.085 21.616 Vaasan keskussairaala;62.23 25.704 Sairaala Nova;63.563 27.182 Iisalmen sairaala;60.852 23.05 Loimaan sairaala;60.993 25.569 Päijät-Hämeen keskussairaala;64.267 24.839 Oulaskankaan sairaala;65.735 24.556 Länsi-Pohjan sairaala;64.697 24.472 Raahen sairaala;60.989 24.414 Kanta-Hämeen keskussairaala", "HE": "60.3169 24.9833 Vantaan FinnHEMS;60.5122 22.2799 Turun FinnHEMS;61.4184 23.604 Tampereen FinnHEMS;64.9329 25.3652 Oulun FinnHEMS;60.9005 26.9273 Utin FinnHEMS;63.007 27.797 Kuopion FinnHEMS;66.56 25.83 Rovaniemen FinnHEMS;62.69 22.83 Seinäjoen FinnHEMS"};
+/* ===== TIEVERKKO JA REITIT =====
+   Digiroad (Väylävirasto, CC BY 4.0): kaikki tiet, risteykset, sillat, yksisuuntaisuudet, viralliset rajoitukset ja liikennevalot.
+   Jos Digiroad ei vastaa, tieverkko kootaan karttalaatoista ja rajoitus päätellään tien luokasta.
+   Pyörii omassa säikeessä. io: hae(url,runko), lue(k), pane(k,v), laatta(z,x,y,kerrokset) */
+const REITITIN=function(io){
+'use strict';
+const RAD=Math.PI/180,MLA=111195,mlo=la=>111320*Math.cos(la*RAD);
+const vali=(a,b)=>Math.hypot((a[0]-b[0])*MLA,(a[1]-b[1])*mlo((a[0]+b[0])/2));
+const kx=(lo,z)=>(lo+180)/360*2**z,ky=(la,z)=>{const r=la*RAD;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+const lon=(x,z)=>x/2**z*360-180,lat=(y,z)=>Math.atan(Math.sinh(Math.PI*(1-2*y/2**z)))/RAD;
+const avainK=(la,lo)=>Math.round(lo*1e6)*1e8+Math.round(la*1e6);
+const OWS='https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows',PERUS={service:'WFS',version:'2.0.0',request:'GetFeature',outputFormat:'application/json',srsName:'EPSG:4326'};
+const virhe=k=>Object.assign(new Error(k),{koodi:k});
+
+/* ---- Digiroadin lataus ---- */
+async function wfs(taso,ehto,kentat){
+  const o=[];
+  for(let alku=0;alku<200000;){
+    const j=await io.hae(OWS,new URLSearchParams({...PERUS,typeNames:'digiroad:'+taso,propertyName:kentat,cql_filter:ehto,sortBy:taso.startsWith('dr_tiel')?'link_id':'id',...(alku?{startIndex:String(alku)}:{})}).toString());
+    if(!j||!Array.isArray(j.features))throw virhe('palvelin');
+    for(const f of j.features)o.push(f);alku+=j.features.length;
+    if(!j.features.length||!(j.numberMatched>alku))break;
+  }
+  return o;
+}
+function linkki(f){
+  const p=f.properties,g=[];let c=f.geometry?.coordinates;if(!c)return null;if(f.geometry.type==='MultiLineString')c=c.flat();
+  for(const q of c){const a=Math.round(q[0]*1e6),b=Math.round(q[1]*1e6),n=g.length;if(!n||g[n-2]!==a||g[n-1]!==b)g.push(a,b)}
+  if(g.length<4)return null;
+  return mitta({i:p.link_id,t:p.linkkityyp||99,f:p.toiminn_lk||6,s:p.ajosuunta||2,b:p.silta_alik||0,n:p.tienimi_su||(p.tienumero&&p.tienumero<40000?'Tie '+p.tienumero:''),g});
+}
+function mitta(l){let m=0;const g=l.g;for(let i=2;i<g.length;i+=2)m+=vali([g[i-1]/1e6,g[i-2]/1e6],[g[i+1]/1e6,g[i]/1e6]);l.m=Math.max(.1,m);return l}
+const ruutu=(z,x,y)=>`BBOX(geom,${lon(x,z)},${lat(y+1,z)},${lon(x+1,z)},${lat(y,z)},'EPSG:4326')`;
+const LK='geom,link_id,linkkityyp,toiminn_lk,ajosuunta,silta_alik,tienimi_su,tienumero',RK='link_id,arvo,vaik_suunt,alku_m,loppu_m';
+const osuus=f=>[f.properties.alku_m||0,f.properties.loppu_m||1e9,f.properties.vaik_suunt||1,f.properties.arvo];
+const ryhma=fs=>{const m=new Map();for(const f of fs){const k=f.properties.link_id;m.has(k)?m.get(k).push(osuus(f)):m.set(k,[osuus(f)])}return m};
+/* taso 12: kaikki tiet rajoituksineen, 10: pää- ja kokoojatiet, 8: valta- ja kantatiet */
+async function haeRuutu(z,x,y){
+  const b=ruutu(z,x,y);
+  if(z<12)return(await wfs('dr_tielinkki_toim_lk',b+' AND toiminn_lk<='+(z===10?4:2),LK)).map(linkki).filter(Boolean);
+  let osin=false;const kai=p=>p.catch(()=>{osin=true;return[]});
+  const[a,r,w,v,e,h,k]=await Promise.all([wfs('dr_tielinkki_toim_lk',b,LK),wfs('dr_nopeusrajoitus',b,RK),kai(wfs('dr_talvinopeusrajoitus',b,RK)),kai(wfs('dr_liikennevalo',b,'link_id,sijainti_m')),kai(wfs('dr_esterakennelma',b,'link_id,tyyppi')),kai(wfs('dr_max_korkeus',b,'link_id,arvo')),kai(wfs('dr_max_massa',b,'link_id,arvo'))]);
+  const pienin=fs=>{const m=new Map();for(const f of fs){const p=f.properties;if(p.arvo>0)m.set(p.link_id,Math.min(m.get(p.link_id)??1e9,p.arvo))}return m},E=new Set(e.filter(f=>f.properties.tyyppi===1).map(f=>f.properties.link_id)),H=pienin(h),K=pienin(k);
+  const R=ryhma(r),W=ryhma(w),V=new Map(v.map(f=>[f.properties.link_id,f.properties.sijainti_m||0]));
+  const o=a.map(linkki).filter(Boolean).map(l=>{l.v=R.get(l.i)||[];if(E.has(l.i))l.e=1;if(H.get(l.i)<370)l.h=H.get(l.i);if(K.get(l.i)<16000)l.q=K.get(l.i);if(W.has(l.i))l.w=W.get(l.i);if(V.has(l.i))l.l=V.get(l.i)<l.m/2?1:2;return l});
+  o.osin=osin;return o;
+}
+const muisti=new Map(),kesken=new Map();
+async function ruudut(ks,pakko=ks){ // enintään 4 yhtä aikaa. Ilman nettiä jatketaan niillä ruuduilla jotka ovat tallessa, jos päät ovat mukana
+  const o=[],j=[...ks],pk=new Set(pakko),puuttuu=[];const tyo=async()=>{let k;while((k=j.shift()))try{for(const l of await ruutuData(k))o.push(l)}catch(e){if(pk.has(k))throw e;puuttuu.push(k)}};
+  await Promise.all([tyo(),tyo(),tyo(),tyo()]);o.puuttuu=puuttuu;return o;
+}
+function ruutuData(k){
+  if(muisti.has(k)){const v=muisti.get(k);muisti.delete(k);muisti.set(k,v);return Promise.resolve(v)}
+  if(kesken.has(k))return kesken.get(k);
+  const p=(async()=>{
+    let d=await io.lue(k).catch(()=>null);d=d&&Array.isArray(d.l)?d:null;
+    if(!d||Date.now()-d.klo>120*864e5)try{const l=await haeRuutu(...k.slice(1).split('/').map(Number));d={pida:d?.pida,klo:Date.now()-(l.osin?119.9*864e5:0),l:[...l]};await io.pane(k,d).catch(()=>{})}catch(e){if(!d)throw e}
+    muisti.set(k,d.l);if(muisti.size>70)muisti.delete(muisti.keys().next().value);return d.l;
+  })().finally(()=>kesken.delete(k));
+  kesken.set(k,p);return p;
+}
+async function haeRajoitukset(ls){ // karkeiden ruutujen tiet: rajoitukset vain reitille osuville
+  const pu=[...new Set(ls.filter(l=>l.v===undefined&&!l.oma))];
+  for(let i=0;i<pu.length;i+=90){const o=pu.slice(i,i+90),e='link_id IN ('+o.map(l=>`'${String(l.i).replace(/[^\w:-]/g,'')}'`).join(',')+')';
+    const[r,w]=await Promise.all([wfs('dr_nopeusrajoitus',e,RK),wfs('dr_talvinopeusrajoitus',e,RK).catch(()=>[])]);const R=ryhma(r),W=ryhma(w);
+    for(const l of o){l.v=R.get(l.i)||[];if(W.has(l.i))l.w=W.get(l.i)}}
+  if(pu.length){const P=new Set(pu);for(const[k,v]of muisti)if(!k.startsWith('d12')&&v.some(l=>P.has(l)))await io.lue(k).then(d=>io.pane(k,{klo:Date.now(),pida:d?.pida,l:v})).catch(()=>{})}
+  return pu.length;
+}
+
+/* ---- varatieverkko karttalaatoista ---- */
+const LAJI={motorway:[1,1],trunk:[2,1],primary:[3,2],secondary:[3,3],tertiary:[3,4],unclassified:[3,5],residential:[3,5],living_street:[3,6],busway:[3,6],service:[3,6],pedestrian:[9,8],track:[12,7],footway:[8,8],cycleway:[8,8],path:[8,8]};
+async function laattaTiet(z,xs){
+  const viivat=[];
+  await Promise.all(xs.map(async([x,y])=>{
+    const T=await io.laatta(z,x,y,['streets']);
+    for(const f of T?.streets||[]){const l=LAJI[f.p.kind];if(!l||f.p.rail||f.t!==2)continue;
+      for(const r of f.g){let o=[];const pois=()=>{if(o.length>1)viivat.push({l,s:f.p.oneway?4:f.p.oneway_reverse?3:2,b:f.p.bridge?1:f.p.tunnel?-1:0,link:!!f.p.link,o});o=[]};
+        for(let i=0;i<r.length-1;i++){ // leikataan laatan reunaan, naapurilaatassa on sama kohta
+          const a=r[i],b=r[i+1];let u=0,w=1;const dx=b[0]-a[0],dy=b[1]-a[1];let ok=true;
+          for(const[p,q]of[[-dx,a[0]],[dx,4096-a[0]],[-dy,a[1]],[dy,4096-a[1]]]){if(!p){if(q<0)ok=false}else{const t=q/p;if(p<0)u=Math.max(u,t);else w=Math.min(w,t)}}
+          if(!ok||u>=w){pois();continue}
+          const q=t=>[Math.round(x*4096+a[0]+dx*t),Math.round(y*4096+a[1]+dy*t)];if(!o.length)o.push(q(u));o.push(q(w));if(w<1)pois();
+        }pois()}}
+  }));
+  /* lähes samat pisteet yhdeksi, sitten viivat poikki risteyksissä */
+  const G=8,ruu=new Map(),solmu=p=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const v=ruu.get((Math.floor(p[0]/G)+i)*1e7+Math.floor(p[1]/G)+j);if(v)for(const q of v)if(Math.abs(q[0]-p[0])<=2&&Math.abs(q[1]-p[1])<=2)return q}
+    const k=Math.floor(p[0]/G)*1e7+Math.floor(p[1]/G);const q=[p[0],p[1],0];ruu.has(k)?ruu.get(k).push(q):ruu.set(k,[q]);return q};
+  for(const v of viivat){v.o=v.o.map(solmu).filter((p,i,a)=>!i||p!==a[i-1]);for(const p of v.o)p[2]++;if(v.o.length){v.o[0][2]++;v.o[v.o.length-1][2]++}}
+  const C=64,seg=new Map();viivat.forEach((v,n)=>{for(let i=1;i<v.o.length;i++){const a=v.o[i-1],b=v.o[i];for(let x=Math.floor((Math.min(a[0],b[0])-4)/C);x<=(Math.max(a[0],b[0])+4)/C;x++)for(let y=Math.floor((Math.min(a[1],b[1])-4)/C);y<=(Math.max(a[1],b[1])+4)/C;y++){const k=x*1e7+y;seg.has(k)?seg.get(k).push([n,i]):seg.set(k,[[n,i]])}}});
+  const lisa=viivat.map(()=>[]);
+  viivat.forEach((v,n)=>{for(const p of new Set([v.o[0],v.o[v.o.length-1]])){if(!p)continue;for(const[m,i]of seg.get(Math.floor(p[0]/C)*1e7+Math.floor(p[1]/C))||[]){const a=viivat[m].o[i-1],b=viivat[m].o[i];if(a===p||b===p||(viivat[m].b!==v.b&&viivat[m].b))continue;
+    const dx=b[0]-a[0],dy=b[1]-a[1],t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy);if(t>0&&t<1&&Math.hypot(a[0]+dx*t-p[0],a[1]+dy*t-p[1])<=4){lisa[m].push([i+t,p]);p[2]+=2}}}});
+  const o=[];viivat.forEach((v,n)=>{const q=v.o.map((p,i)=>[i+1,p]).concat(lisa[n].map(([t,p])=>[t,p])).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).filter((p,i,a)=>!i||p!==a[i-1]);let os=[];
+    q.forEach((p,i)=>{os.push(p);if(os.length>1&&(i===q.length-1||p[2]>1)){const g=[];for(const r of os)g.push(Math.round(lon(r[0]/4096,z)*1e6),Math.round(lat(r[1]/4096,z)*1e6));o.push(mitta({i:'o'+n+'_'+i,t:v.link?6:v.l[0],f:v.l[1],s:v.s,b:v.b,n:'',g,v:[],oma:1}));os=[p]}})});
+  return o;
+}
+
+/* ---- ajoneuvon vauhti linkillä ---- p: {haly,raskas,katto,hkatto,kapea,maasto,oma} km/h */
+const PER={1:120,2:80,3:80,4:100,5:40,6:70,7:30,8:20,9:20,10:30,11:20,12:30,13:30,21:10};
+function rajoitus(l,su,x,talvi){
+  for(const lista of talvi?[l.w,l.v]:[l.v]){if(!lista||!lista.length)continue;let muu=0;for(const q of lista){if(x<q[0]-1||x>q[1]+1)continue;if(q[2]===1||(q[2]===2)===(su===1))return q[3];muu=q[3]}if(muu)return muu}
+  if(l.oma)return l.t===1?(talvi?100:120):l.t===3?[0,80,80,80,60,40,30,30][l.f]||30:PER[l.t]||50;
+  if(l.t===3&&l.v)return l.f>=6?40:50;
+  if(l.t===1&&talvi)return 100;return PER[l.t]||50;
+}
+function vauhti(l,su,x,p,lahella){ // km/h tai 0 jos ei saa ajaa
+  const r=rajoitus(l,su,x,p.talvi),vast=(l.s===3&&su===1)||(l.s===4&&su===-1);let v;
+  if(!p.vapaa){if(l.e&&!p.kapea)return 0;if(p.raskas&&(l.h||l.q))return 0}
+  if(l.t===14||l.t===15)return p.vapaa?20:0;
+  if(l.t===8||l.t===9){if(p.kapea)v=p.kapea;else if((p.haly||p.vapaa)&&lahella)v=p.raskas?12:20;else return 0;return Math.min(v,p.katto)}
+  if(l.t===13&&!p.haly)return 0;
+  if(vast){if(!p.haly||!(lahella||p.vapaa)||[1,2,4,5,6].includes(l.t))return 0;return 15}
+  if(l.t===21)return 10;
+  if(l.t===12)return p.raskas&&!p.maasto&&!lahella&&!p.vapaa?0:Math.min(p.maasto?35:p.raskas?15:p.haly?25:20,p.katto); // raskas ei aja pitkää metsäpolkua
+  if(p.haly)v=Math.min(r+(r<=40?20:r<=60?25:30)*(p.liukas?.4:1),p.hkatto);else v=Math.min(r,p.katto);
+  if((l.t===7||l.t===11||l.t===10))v=Math.min(v,30);return v;
+}
+function hinta(l,su,p,kaukana){ // sekunteina
+  const lahella=!kaukana(l),v=vauhti(l,su,l.m/2,p,lahella);if(!v)return Infinity;
+  let s=l.m/(v/3.6)*((l.t===8||l.t===9)&&!p.kapea?3:l.t===12&&!p.maasto?2:1);
+  if((l.s===3&&su===1)||(l.s===4&&su===-1))s*=4;if(l.t===21)s+=p.haly?60:240;
+  if((l.l===2&&su===1)||(l.l===1&&su===-1))s+=p.haly?3:12;else if(l.f>=4)s+=1.2;return s;
+}
+
+/* ---- verkko ja haku ---- */
+class Verkko{
+  constructor(ls,alue){this.l=new Map();this.n=new Map();this.alue=alue;this.lisaa(ls)}
+  saari(l){ // onko tie erillään muusta verkosta, esimerkiksi saarella. Palauttaa solmut, tai null jos verkko jatkuu ladatun alueen ulkopuolelle
+    if(!this.alue)return null;const reuna=k=>{const la=k%1e8/1e6,lo=Math.floor(k/1e8)/1e6,a=200/MLA,b=200/mlo(la);return[[a,b],[a,-b],[-a,b],[-a,-b]].some(q=>!this.alue.has('d12/'+Math.floor(kx(lo+q[1],12))+'/'+Math.floor(ky(la+q[0],12))))};
+    const n=new Set([l.a]),j=[l.a];while(j.length){const k=j.pop();if(reuna(k))return null;const v=this.n.get(k)||[];for(let i=0;i<v.length;i+=2)for(const q of[v[i].a,v[i].z])if(!n.has(q)){n.add(q);j.push(q)}}return n}
+  lisaa(ls){for(const l of ls){const v=this.l.get(l.i);if(v){if(v.v===undefined&&l.v){for(const x of 'vwlehq')if(l[x]!==undefined)v[x]=l[x]}continue}this.l.set(l.i,l);const g=l.g,a=g[0]*1e8+g[1],b=g[g.length-2]*1e8+g[g.length-1];l.a=a;l.z=b;this.k(a).push(l,1);if(a!==b)this.k(b).push(l,-1);else this.k(b).push(l,-1)}}
+  k(a){let v=this.n.get(a);if(!v)this.n.set(a,v=[]);return v}
+  lahimmat(p,ajettava,max=8){ // lähimmät kohdat teiltä
+    const c=mlo(p[0]),o=[];let paras=Infinity;
+    for(const l of this.l.values()){const g=l.g;
+      const ra=Math.min(Math.abs(g[1]/1e6-p[0]),Math.abs(g[g.length-1]/1e6-p[0]))*MLA-l.m;if(ra>paras*1.6+80)continue;
+      let d=Infinity,x=0,kohta=null,s=0;
+      for(let i=2;i<g.length;i+=2){const ax=(g[i-2]/1e6-p[1])*c,ay=(g[i-1]/1e6-p[0])*MLA,bx=(g[i]/1e6-p[1])*c,by=(g[i+1]/1e6-p[0])*MLA,dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L)):0,e=Math.hypot(ax+dx*t,ay+dy*t),pit=Math.sqrt(L);if(e<d){d=e;x=s+pit*t;kohta=[p[0]+(ay+dy*t)/MLA,p[1]+(ax+dx*t)/c]}s+=pit}
+      if(d>paras*1.6+80||l.b<0&&d>8||l.b>0&&d>15||l.t===1&&d>25||!ajettava(l))continue;paras=Math.min(paras,d);o.push({l,d,x:Math.min(l.m,x),kohta})}
+    return o.filter(q=>q.d<=paras*1.6+80).sort((a,b)=>a.d-b.d).slice(0,max);
+  }
+}
+class Keko{constructor(){this.a=[];this.b=[]}get koko(){return this.a.length}
+  pane(k,v){const a=this.a,b=this.b;let i=a.length;a.push(k);b.push(v);while(i){const p=i-1>>1;if(a[p]<=k)break;a[i]=a[p];b[i]=b[p];i=p}a[i]=k;b[i]=v}
+  ota(){const a=this.a,b=this.b,v=b[0],k=a.pop(),w=b.pop(),n=a.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&a[c+1]<a[c])c++;if(a[c]>=k)break;a[i]=a[c];b[i]=b[c];i=c}a[i]=k;b[i]=w}return v}}
+function hae(V,alut,loput,p,maali){ // A*: aika sekunteina, alut ja loput ovat kohtia linkeillä
+  const lahto=alut[0].kohta,kaukana=l=>{const g=l.g,q=[g[1]/1e6,g[0]/1e6];return vali(q,maali)-l.m>700&&vali(q,lahto)-l.m>300};
+  const vmax=(p.haly?p.hkatto:p.katto)/3.6,arvio=k=>vali([k%1e8/1e6,Math.floor(k/1e8)/1e6],maali)/vmax*.999;
+  const G=new Map(),T=new Map(),q=new Keko(),valmis=new Set(),paat=new Map();let paras=Infinity,loppu=null,lahin=[Infinity,null];
+  for(const e of loput){const v=paat.get(e.l)||[];v.push(e);paat.set(e.l,v)}
+  for(const s of alut)for(const su of[1,-1]){const h=hinta(s.l,su,p,kaukana);if(h===Infinity)continue;const os=su===1?1-s.x/s.l.m:s.x/s.l.m,k=su===1?s.l.z:s.l.a,g=s.lisa+h*os;
+    for(const e of paat.get(s.l)||[])if((e.x-s.x)*su>=0){const c=s.lisa+h*Math.abs(e.x-s.x)/s.l.m+e.lisa;if(c<paras){paras=c;loppu={e,suora:s,su}}}
+    if(g<(G.get(k)??Infinity)){G.set(k,g);T.set(k,{s,su});q.pane(g+arvio(k),k)}}
+  while(q.koko){const f=q.a[0],k=q.ota();if(f>=paras)break;if(valmis.has(k))continue;valmis.add(k);const g=G.get(k),d=vali([k%1e8/1e6,Math.floor(k/1e8)/1e6],maali);if(d<lahin[0])lahin=[d,k];
+    const v=V.n.get(k)||[];for(let i=0;i<v.length;i+=2){const l=v[i],su=v[i+1],h=hinta(l,su,p,kaukana);if(h===Infinity)continue;
+      for(const e of paat.get(l)||[]){const c=g+h*(su===1?e.x:l.m-e.x)/l.m+e.lisa;if(c<paras){paras=c;loppu={e,k,su}}}
+      const t=su===1?l.z:l.a,c=g+h;if(c<(G.get(t)??Infinity)){G.set(t,c);T.set(t,{k,l,su});q.pane(c+arvio(t),t)}}}
+  const polku=k=>{const o=[];let t=T.get(k);while(t&&!t.s){o.push({l:t.l,su:t.su,a:0,b:t.l.m});t=T.get(t.k)}if(t)o.push({l:t.s.l,su:t.su,a:t.su===1?t.s.x:t.s.l.m-t.s.x,b:t.s.l.m,alku:t.s});return o.reverse()};
+  if(loppu){let o;const e=loppu.e,l=e.l,su=loppu.su,b=su===1?e.x:l.m-e.x;if(loppu.suora){const s=loppu.suora;o=[{l,su,a:su===1?s.x:l.m-s.x,b,alku:s}]}else o=[...polku(loppu.k),{l,su,a:0,b}];return{o,aika:paras,perilla:true,kohta:e.kohta}}
+  if(lahin[1]===null)return null;const o=polku(lahin[1]);return{o,aika:G.get(lahin[1]),perilla:false,kohta:[lahin[1]%1e8/1e6,Math.floor(lahin[1]/1e8)/1e6]};
+}
+
+/* ---- reitistä ajoksi: kiihdytys, jarrutus, mutkat ---- */
+function pala({l,su,a,b}){ // linkin osa kulkusuunnassa, x digitointisuuntaan mitattuna
+  const g=l.g,n=g.length/2,o=[];let s=0,ed=null;
+  for(let j=0;j<n;j++){const i=su===1?j:n-1-j,q=[g[2*i+1]/1e6,g[2*i]/1e6];
+    if(ed){const d=vali(ed,q),s2=s+d;if(s2>=a&&s<=b){const f=t=>[ed[0]+(q[0]-ed[0])*t,ed[1]+(q[1]-ed[1])*t];if(!o.length)o.push(f(d?Math.max(0,Math.min(1,(a-s)/d)):0));o.push(s2<=b?q:f(d?Math.max(0,(b-s)/d):0))}s=s2}ed=q}
+  return o.length>1?o:[];
+}
+function ajo(osat,p,kaukana){
+  const P=[];let katu=null; // näytteet enintään 12 m välein: [la,lo,vmax,rajoitus,nimi,tyyppi,pysähdys]
+  osat.forEach((o,n)=>{const q=pala(o);if(!q.length)return;const lah=!kaukana(o.l);let s=o.a;
+    const valo=n<osat.length-1&&((o.l.l===2&&o.su===1)||(o.l.l===1&&o.su===-1));
+    for(let i=1;i<q.length;i++){const d=vali(q[i-1],q[i]),k=Math.max(1,Math.ceil(d/12));for(let j=0;j<k;j++){const t=j/k,x=o.su===1?s+d*t:o.l.m-s-d*t,v=vauhti(o.l,o.su,x,p,lah)||15;
+      const r=[q[i-1][0]+(q[i][0]-q[i-1][0])*t,q[i-1][1]+(q[i][1]-q[i-1][1])*t,v/3.6,rajoitus(o.l,o.su,x,p.talvi),o.l.n,o.l.t,0,(o.l.s===3&&o.su===1)||(o.l.s===4&&o.su===-1)?1:0];const e=P[P.length-1];
+      if(e&&vali(e,r)<.05)P[P.length-1]=r;else P.push(r)}s+=d}
+    const z=q[q.length-1];P.push([z[0],z[1],P[P.length-1][2],P[P.length-1][3],o.l.n,o.l.t,valo?1:0,P[P.length-1][7]]);
+  });
+  if(P.length<2)return P.map(r=>({q:r,t:0,v:0,s:0}));
+  const n=P.length,S=new Float64Array(n);for(let i=1;i<n;i++)S[i]=S[i-1]+vali(P[i-1],P[i]);
+  const V=new Float64Array(n),sivu=(p.haly?(p.raskas?2.4:3.6):(p.raskas?1.6:2.2))*(p.liukas?.55:1),W=9;let j=0,k=0;
+  const kohdassa=(s,i)=>{while(i<n-1&&S[i+1]<s)i++;while(i>0&&S[i]>s)i--;const d=S[i+1]-S[i]||1,t=Math.min(1,Math.max(0,(s-S[i])/d)),a=P[i],b=P[Math.min(n-1,i+1)];return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,i]};
+  for(let i=0;i<n;i++){V[i]=P[i][2];if(i&&P[i-1][2]<V[i])V[i]=P[i-1][2];const c=mlo(P[i][0]);
+    if(S[i]>W&&S[i]<S[n-1]-W){const a=kohdassa(S[i]-W,j),b=kohdassa(S[i]+W,k);j=a[2];k=b[2];const ux=(P[i][1]-a[1])*c,uy=(P[i][0]-a[0])*MLA,wx=(b[1]-P[i][1])*c,wy=(b[0]-P[i][0])*MLA,th=Math.abs(Math.atan2(ux*wy-uy*wx,ux*wx+uy*wy));if(th>.06)V[i]=Math.min(V[i],Math.max(2.5,Math.sqrt(sivu*W/th)))}
+    if(P[i][6])V[i]=p.haly?Math.min(V[i],35/3.6):V[i]}
+  const kii=p.haly?(p.raskas?1.1:2.2):(p.raskas?.8:1.4),jar=(p.haly?(p.raskas?1.8:2.8):(p.raskas?1.3:1.8))*(p.liukas?.55:1);V[0]=Math.min(V[0],p.alkuv||0);V[n-1]=0;
+  const pys=new Float64Array(n);if(!p.haly)for(let i=1;i<n-1;i++)if(P[i][6]&&(Math.round(P[i][0]*1e5)+Math.round(P[i][1]*1e5))%2){pys[i]=12;V[i]=0}
+  for(let i=1;i<n;i++)V[i]=Math.min(V[i],Math.sqrt(V[i-1]**2+2*kii*(S[i]-S[i-1])));
+  for(let i=n-2;i>=0;i--)V[i]=Math.min(V[i],Math.sqrt(V[i+1]**2+2*jar*(S[i+1]-S[i])));
+  let t=0;const o=[{q:P[0],t:0,v:V[0],s:0}];
+  for(let i=1;i<n;i++){const d=S[i]-S[i-1],ka=(V[i]+V[i-1])/2;t+=ka>.3?d/ka:d?Math.sqrt(4*d/kii):0;
+    if(P[i][5]===21&&P[i-1][5]!==21)t+=p.haly?60:240;o.push({q:P[i],t,v:V[i],s:S[i]});if(pys[i]){t+=pys[i];o.push({q:P[i],t,v:0,s:S[i]})}}
+  return o;
+}
+function tiivista(o){ // pois pisteet joista näkee ettei niitä tarvita: paikka alle 1 m ja aika alle 0,4 s
+  if(o.length<3)return o;const pida=new Uint8Array(o.length),pino=[[0,o.length-1]];pida[0]=pida[o.length-1]=1;
+  for(let i=1;i<o.length;i++)if(o[i].q[3]!==o[i-1].q[3]||o[i].q[4]!==o[i-1].q[4]||o[i].q[5]!==o[i-1].q[5]||o[i].s===o[i-1].s)pida[i]=pida[i-1]=1;
+  let e=0;for(let i=1;i<o.length;i++)if(pida[i]){pino.push([e,i]);e=i}pino.shift();
+  while(pino.length){const[a,b]=pino.pop();if(b-a<2)continue;const A=o[a],B=o[b],c=mlo(A.q[0]),D=B.s-A.s||1;let m=0,k=0;for(let i=a+1;i<b;i++){const f=(o[i].s-A.s)/D,x=(A.q[1]+(B.q[1]-A.q[1])*f-o[i].q[1])*c,y=(A.q[0]+(B.q[0]-A.q[0])*f-o[i].q[0])*MLA,h=Math.max(Math.hypot(x,y),Math.abs(A.t+(B.t-A.t)*f-o[i].t)*2.5);if(h>m){m=h;k=i}}if(m>1){pida[k]=1;pino.push([a,k],[k,b])}}
+  return o.filter((_,i)=>pida[i]);
+}
+/* tulos: rivit [la,lo,sekunti,km/h,rajoitus,nimi,laji] ja laji on tie, polku, vastaan, lossi, jalan, maasto, vesi, ilma, lasku */
+const riveiksi=(o,alku)=>o.map(({q,t,v})=>[+q[0].toFixed(5),+q[1].toFixed(5),+(alku+t).toFixed(1),Math.round(v*3.6),q[3]||0,q[4]||'',q[7]?'vastaan':q[5]===8||q[5]===9?'polku':q[5]===21?'lossi':'tie']);
+function vapaa(pts,kmh,laji,alku){let t=alku;return pts.map((q,i)=>{if(i)t+=vali(pts[i-1],q)/(kmh/3.6);return[+q[0].toFixed(5),+q[1].toFixed(5),+t.toFixed(1),kmh,0,'',laji]})}
+
+/* ---- ruudukko maastoon ja vesille ---- */
+/* arvot: 0 avoin, 1 vesi, 2 talo, 3 metsä, 4 moottoritie, 5 suo */
+async function ruudukko(kohdat,vara,koko,z,maa){
+  let la1=90,la2=-90,lo1=180,lo2=-180;for(const p of kohdat){la1=Math.min(la1,p[0]);la2=Math.max(la2,p[0]);lo1=Math.min(lo1,p[1]);lo2=Math.max(lo2,p[1])}
+  const c=mlo((la1+la2)/2);la1-=vara/MLA;la2+=vara/MLA;lo1-=vara/c;lo2+=vara/c;const m=Math.max(koko,(la2-la1)*MLA/420,(lo2-lo1)*c/420),nx=Math.ceil((lo2-lo1)*c/m),ny=Math.ceil((la2-la1)*MLA/m),R=new Uint8Array(nx*ny),TI=maa==='raivattu'?new Uint8Array(nx*ny):null;
+  const ts=[];while(z>8&&(Math.floor(kx(lo2,z))-Math.floor(kx(lo1,z))+1)*(Math.floor(ky(la1,z))-Math.floor(ky(la2,z))+1)>60)z--;for(let x=Math.floor(kx(lo1,z));x<=Math.floor(kx(lo2,z));x++)for(let y=Math.floor(ky(la2,z));y<=Math.floor(ky(la1,z));y++)ts.push([x,y]);
+  const data=await Promise.all(ts.map(([x,y])=>io.laatta(z,x,y,maa?['ocean','water_polygons','buildings','land','streets']:['ocean','water_polygons','buildings'])));
+  ts.forEach(([x,y],n)=>{const T=data[n]||{};
+    const X0=Math.max(0,Math.ceil((lon(x,z)-lo1)*c/m-.5)),X1=Math.min(nx-1,Math.ceil((lon(x+1,z)-lo1)*c/m-.5)-1),Y0=Math.max(0,Math.ceil((lat(y+1,z)-la1)*MLA/m-.5)),Y1=Math.min(ny-1,Math.ceil((lat(y,z)-la1)*MLA/m-.5)-1);
+    for(const[k,arvo]of[['land',3],['land',5],['ocean',1],['water_polygons',1],['buildings',2]])for(const f of T[k]||[]){if(f.t!==3||(k==='land'&&(arvo===3?f.p.kind!=='forest':!/^(swamp|bog|marsh|wet_meadow|string_bog)$/.test(f.p.kind)))||(k==='water_polygons'&&/swimming|glacier/.test(f.p.kind||'')))continue;
+      const rr=f.g.map(r=>r.map(p=>[(lon(x+p[0]/4096,z)-lo1)*c/m,(lat(y+p[1]/4096,z)-la1)*MLA/m]));let y1=1e9,y2=-1e9;for(const r of rr)for(const p of r){y1=Math.min(y1,p[1]);y2=Math.max(y2,p[1])}
+      for(let j=Math.max(Y0,Math.floor(y1));j<=Math.min(Y1,Math.ceil(y2));j++){const yy=j+.5,xs=[];for(const r of rr)for(let i=0,h=r.length-1;i<r.length;h=i++)if((r[i][1]>yy)!==(r[h][1]>yy))xs.push(r[i][0]+(yy-r[i][1])/(r[h][1]-r[i][1])*(r[h][0]-r[i][0]));xs.sort((a,b)=>a-b);
+        for(let i=0;i+1<xs.length;i+=2)for(let q=Math.max(X0,Math.ceil(xs[i]-.5));q<=Math.min(X1,Math.ceil(xs[i+1]-.5)-1);q++)R[j*nx+q]=arvo===2&&R[j*nx+q]===1?1:arvo}}
+    for(const f of T.streets||[])if((TI||maa==='ilma'?/^(motorway|trunk|primary|secondary|tertiary|rail|light_rail)$/.test(f.p.kind):f.p.kind==='motorway')&&!f.p.tunnel&&!f.p.bridge&&f.t===2)for(const l of f.g)for(let i=1;i<l.length;i++){const a=[(lon(x+l[i-1][0]/4096,z)-lo1)*c/m,(lat(y+l[i-1][1]/4096,z)-la1)*MLA/m],b=[(lon(x+l[i][0]/4096,z)-lo1)*c/m,(lat(y+l[i][1]/4096,z)-la1)*MLA/m],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*2)||1;for(let q=0;q<=n;q++){const X=Math.floor(a[0]+(b[0]-a[0])*q/n),Y=Math.floor(a[1]+(b[1]-a[1])*q/n);for(let u=0;u<2;u++)if(X+u>=0&&X+u<nx&&Y>=0&&Y<ny){if(!TI)R[Y*nx+X+u]=4;else if(/^(motorway|trunk|primary|secondary|tertiary)$/.test(f.p.kind))TI[Y*nx+X]=Math.max(TI[Y*nx+X],/^(motorway|trunk|primary)$/.test(f.p.kind)?2:1)}}}});
+  const solu=p=>{const x=Math.max(0,Math.min(nx-1,Math.floor((p[1]-lo1)*c/m))),y=Math.max(0,Math.min(ny-1,Math.floor((p[0]-la1)*MLA/m)));return y*nx+x},paikka=i=>[la1+(Math.floor(i/nx)+.5)*m/MLA,lo1+(i%nx+.5)*m/c];
+  return{R,T:TI,nx,ny,m,solu,paikka};
+}
+function lahinSolu(g,i,ok,sade){const x=i%g.nx,y=Math.floor(i/g.nx);let b=-1,bd=sade*sade+.1;for(let a=-sade;a<=sade;a++)for(let e=-sade;e<=sade;e++){const X=x+a,Y=y+e,d=a*a+e*e;if(X<0||Y<0||X>=g.nx||Y>=g.ny||d>=bd)continue;const k=Y*g.nx+X;if(ok(g.R[k])){b=k;bd=d}}return b}
+function tayta(g,alku,ok){ // matka jokaiseen soluun, jota pitkin pääsee
+  const D=new Float64Array(g.R.length).fill(Infinity),E=new Int32Array(g.R.length).fill(-1),q=new Keko();D[alku]=0;q.pane(0,alku);
+  while(q.koko){const f=q.a[0],i=q.ota();if(f>D[i])continue;const x=i%g.nx,y=Math.floor(i/g.nx);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++){if(!a&&!b)continue;const X=x+a,Y=y+b;if(X<0||Y<0||X>=g.nx||Y>=g.ny)continue;const k=Y*g.nx+X;if(!ok(g.R[k])||(a&&b&&(!ok(g.R[y*g.nx+X])||!ok(g.R[Y*g.nx+x]))))continue;const d=D[i]+(a&&b?1.4142:1);if(d<D[k]-1e-4){D[k]=d;E[k]=i;q.pane(d,k)}}}
+  return{D,E};
+}
+function suorista(g,sol,ok){ // turhat kulmat pois
+  const nakee=(a,b)=>{let x=a%g.nx,y=Math.floor(a/g.nx);const X=b%g.nx,Y=Math.floor(b/g.nx),n=Math.max(Math.abs(X-x),Math.abs(Y-y))*2;for(let i=1;i<n;i++){const k=Math.round(y+(Y-y)*i/n)*g.nx+Math.round(x+(X-x)*i/n);if(!ok(g.R[k]))return false}return true};
+  const o=[sol[0]];let i=0;while(i<sol.length-1){let j=Math.min(sol.length-1,i+90);while(j>i+1&&!nakee(sol[i],sol[j]))j=i+Math.ceil((j-i)/2);o.push(sol[j]);i=j}return o;
+}
+const JALAN=v=>v===0||v===3||v===5;
+async function maastoon(a,b,kmh,laji,alku,ok=JALAN){ // tieltä kohteeseen vesien ja talojen ohi. Jos perille ei pääse, lähimpään kohtaan
+  const d=vali(a,b),suora=()=>Object.assign(vapaa([a,b],kmh,laji,alku),{vajaa:0});if(d<18&&ok===JALAN)return suora();
+  let g;try{g=await ruudukko([a,b],Math.min(1200,150+d*.4),5,14,true)}catch{return ok===JALAN&&d<400?suora():Object.assign([],{vajaa:d,sokea:true})} // ilman karttatietoa ei arvata pitkää matkaa
+  const s=lahinSolu(g,g.solu(a),ok,Math.ceil(60/g.m)),m=g.solu(b),vesi=g.R[m]===1;if(s<0)return Object.assign([],{vajaa:d,vesi});
+  const{D,E}=tayta(g,s,ok);let k=m;if(D[m]===Infinity){let bd=Infinity;const mx=m%g.nx,my=Math.floor(m/g.nx);for(let i=0;i<D.length;i++)if(D[i]<Infinity){const e=Math.hypot(i%g.nx-mx,Math.floor(i/g.nx)-my)+D[i]*.02;if(e<bd){bd=e;k=i}}}
+  const sol=[k];while(E[sol[0]]>=0)sol.unshift(E[sol[0]]);const p=suorista(g,sol,ok).map(g.paikka);p[0]=a;if(k===m)p[p.length-1]=b;
+  else if(ok===JALAN&&!vesi&&vali(g.paikka(k),b)<150){ // sisäpiha tai talo: ovesta tai porttikäytävästä läpi, vettä ei ylitetä
+    let kuiva=true;const q=g.paikka(k);for(let i=0;i<=40;i++)if(g.R[g.solu([q[0]+(b[0]-q[0])*i/40,q[1]+(b[1]-q[1])*i/40])]===1)kuiva=false;if(kuiva)p.push(b)}
+  if(p.length<2)p.push([...p[0]]);const o=vapaa(p,kmh,laji,alku);o.vajaa=vali(p[p.length-1],b);o.vesi=vesi;if(!vesi&&o.vajaa>40){const q=p[p.length-1];for(let i=0;i<=80;i++)if(g.R[g.solu([q[0]+(b[0]-q[0])*i/80,q[1]+(b[1]-q[1])*i/80])]===1)o.vesi=2}return o;
+}
+/* helikopteri: lähin tasainen avoin kohta, 25 m vapaata joka suuntaan. Ei metsään, veteen, suolle eikä talojen väliin */
+function etaat(g,este,raja){const E=new Float64Array(g.R.length).fill(Infinity),q=new Keko();for(let i=0;i<E.length;i++)if(este(g.R[i])){E[i]=0;q.pane(0,i)}
+  while(q.koko){const f=q.a[0],i=q.ota();if(f>E[i]||f>raja)continue;const x=i%g.nx,y=Math.floor(i/g.nx);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++){const X=x+a,Y=y+c;if(X<0||Y<0||X>=g.nx||Y>=g.ny)continue;const k=Y*g.nx+X,d=E[i]+(a&&c?1.4142:1);if(d<E[k]-1e-6){E[k]=d;q.pane(d,k)}}}return E}
+/* raivattu tie: suora kohta ajoradalla 40 - 500 m onnettomuudesta, ei sillalla eikä tunnelissa, taloihin 20 m. Kapealla tiellä puut eivät saa olla kiinni */
+async function tiepaikka(b){
+  let g;try{g=await ruudukko([b],520,5,14,'raivattu')}catch{return null}
+  const talot=etaat(g,v=>v===1||v===2,6),puut=etaat(g,v=>v===3,5);let k=-1,bd=Infinity;
+  for(let i=0;i<g.R.length;i++){const t=g.T[i];if(!t||talot[i]*g.m<20||(t===1&&puut[i]*g.m<13))continue;const d=vali(g.paikka(i),b);if(d>=40&&d<=500&&d<bd){bd=d;k=i}}
+  return k<0?null:g.paikka(k);
+}
+async function laskupaikka(b){
+  for(const sade of[450,1100,2600]){let g;try{g=await ruudukko([b],sade,8,14,'ilma')}catch{return null}
+    const E=new Float64Array(g.R.length).fill(Infinity),q=new Keko();for(let i=0;i<E.length;i++)if(g.R[i]){E[i]=0;q.pane(0,i)}
+    while(q.koko){const f=q.a[0],i=q.ota();if(f>E[i]||f>8)continue;const x=i%g.nx,y=Math.floor(i/g.nx);for(let a=-1;a<2;a++)for(let c=-1;c<2;c++){const X=x+a,Y=y+c;if(X<0||Y<0||X>=g.nx||Y>=g.ny)continue;const k=Y*g.nx+X,d=E[i]+(a&&c?1.4142:1);if(d<E[k]-1e-6){E[k]=d;q.pane(d,k)}}}
+    const m=g.solu(b),mx=m%g.nx,my=Math.floor(m/g.nx),tarvis=25/g.m;let k=-1,bd=Infinity;for(let i=0;i<E.length;i++){if(E[i]<tarvis)continue;const d=Math.hypot(i%g.nx-mx,Math.floor(i/g.nx)-my)-Math.min(E[i],8)*.7;if(d<bd){bd=d;k=i}}
+    if(k>=0&&bd*g.m<sade)return g.paikka(k)}
+  return null;
+}
+
+/* ---- koko matka ---- */
+const ruutuAv=(z,p,sade)=>{const o=[],a=sade/MLA,b=sade/mlo(p[0]);for(let x=Math.floor(kx(p[1]-b,z));x<=Math.floor(kx(p[1]+b,z));x++)for(let y=Math.floor(ky(p[0]+a,z));y<=Math.floor(ky(p[0]-a,z));y++)o.push('d'+z+'/'+x+'/'+y);return o};
+function kaytava(z,a,b,lev){const d=vali(a,b),n=Math.max(1,Math.ceil(d/4000)),s=new Set();for(let i=0;i<=n;i++)for(const k of ruutuAv(z,[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n],lev))s.add(k);return[...s]}
+async function verkko(a,b,lisaa){ // tarkka verkko päissä, pitkällä matkalla välissä vain isommat tiet
+  const d=vali(a,b),k=new Set([...ruutuAv(12,a,1500+lisaa*2500),...ruutuAv(12,b,1500+lisaa*2500)]);
+  if(d<14000)for(const q of kaytava(12,a,b,1200+d*.12))k.add(q);
+  if(d>7000||lisaa){if(d<130000)for(const q of kaytava(10,a,b,6000+Math.min(16000,d*.18)*(1+lisaa*.5)))k.add(q);else{for(const p of[a,b])for(const q of ruutuAv(10,p,22000))k.add(q);for(const q of kaytava(8,a,b,45000+lisaa*30000))k.add(q)}}
+  if(lisaa>1&&d<60000)for(const q of kaytava(12,a,b,2500))k.add(q);
+  const l=await ruudut([...k],[...ruutuAv(12,a,1),...ruutuAv(12,b,1)]);for(const q of l.puuttuu)k.delete(q);const V=new Verkko(l,k);V.puuttuu=l.puuttuu.length;return V;
+}
+async function varaverkko(a,b){
+  const d=vali(a,b),z=d<26000?13:d<90000?11:10,s=new Map();for(const k of[...kaytava(z,a,b,Math.max(1500,d*.18))]){const[,x,y]=k.split('/').map(Number);s.set(k,[x,y])}
+  if(s.size>140)throw virhe('verkko');const l=await laattaTiet(z,[...s.values()]);if(!l.length)throw virhe('verkko');return new Verkko(l);
+}
+async function tieta(a,b,p,V0){
+  const T=await tietaKerran(a,b,p,V0).catch(e=>{if(e.koodi!=='eitieta')throw e;return null});const jaa=T?vali(T.kohta,b):Infinity;if(T?.perilla&&jaa<250)return T;
+  /* umpikuja: avataan puomit ja sallitaan ahtaat reitit ennen kuin luovutetaan */
+  const U=await tietaKerran(a,b,{...p,vapaa:true},T?.V).catch(()=>null);if(U&&(!T||vali(U.kohta,b)<jaa-150))return{...U,ahdas:true,vara:U.vara||!!T?.vara};
+  if(!T)throw virhe('eitieta');return T;
+}
+async function tietaKerran(a,b,p,V0){ // {rivit,kohta,perilla,aika,matka,vara}
+  let vara=false,V=V0,r=null,m=null;const laji=p.maasto?p.maasto/3.6:1.2;
+  for(let k=0;k<4;k++){
+    if(!V0||k){try{if(!vara)V=await verkko(a,b,k)}catch(e){vara=true;V=await varaverkko(a,b).catch(()=>{throw e})}}
+    const kelpaa=l=>[1,-1].some(s=>vauhti(l,s,l.m/2,p,true)>0),alut=V.lahimmat(a,l=>kelpaa(l)&&l.t!==1&&(p.kapea||l.t!==8&&l.t!==9),6),loput=V.lahimmat(b,kelpaa,14);if(!alut.length||!loput.length){if(vara)break;continue}
+    alut.forEach(s=>{s.lisa=s.d/3});loput.forEach(e=>{e.lisa=Math.max(0,e.d-12)/laji*1.3});
+    m=hae(V,alut,loput,p,b);if(m){r=m;for(let n=0;n<4&&!vara;n++){let uusia=0;try{uusia=await haeRajoitukset(m.o.map(o=>o.l))}catch{break}if(!uusia)break;const x=hae(V,alut,loput,p,b);if(!x)break;m=r=x}}
+    if(r?.perilla||vara||V0)break;
+    if(V.puuttuu&&m&&vali(m.kohta,b)>1500)throw virhe('verkko'); // matkalta puuttuu tietoja: ei jätetä autoa väärään paikkaan vaan yritetään uudelleen
+    if(m&&loput.every(e=>V.saari(e.l)))break; // kohde on saaressa: lisää karttaa ei auta
+  }
+  if(!r)throw virhe('eitieta');
+  const alku=r.o.find(o=>o.alku)?.alku,A=alku?.kohta||a,kaukana=l=>{const g=l.g,q=[g[1]/1e6,g[0]/1e6];return vali(q,b)-l.m>700&&vali(q,A)-l.m>300};
+  const o=ajo(r.o,p,kaukana),pit=o.length?o[o.length-1].s:0;let rivit=[];
+  if(vali(a,A)>4)rivit=vapaa([a,A],10,'tie',0);const t0=rivit.length?rivit[rivit.length-1][2]:0;rivit.push(...riveiksi(tiivista(o),t0));
+  return{rivit,kohta:r.kohta,perilla:r.perilla,matka:pit,vara,V};
+}
+const loppuaika=r=>r.length?r[r.length-1][2]:0;
+const viimeinen=r=>r[r.length-1];
+async function loppumatka(r,b,p){ // auto jää tielle tai sen reunaan, loput maastoajoneuvolla ja viimeiset jalan
+  let e=viimeinen(r),huom='';const kohta=()=>[e[0],e[1]];
+  const jatka=(s,odota,laji)=>{r.push([e[0],e[1],+(e[2]+odota).toFixed(1),0,0,'',laji]);for(const q of s.slice(1))r.push([q[0],q[1],+(q[2]+odota).toFixed(1),...q.slice(3)]);e=viimeinen(r)};
+  if(vali(kohta(),b)>12000)return{vajaa:vali(kohta(),b),vesi:false};
+  if(p.maasto&&vali(kohta(),b)>40){const ok=p.metsaan?(p.suolle?v=>v===0||v===3||v===5:v=>v===0||v===3):v=>v===0,s=await maastoon(kohta(),b,p.maasto,'maasto',e[2],ok);
+    if(s.length>1&&vali(kohta(),b)-s.vajaa>50)jatka(s,p.purku||0,p.purku?'lasku':'maasto')}
+  const d=vali(kohta(),b);if(d<=12)return{vajaa:0};
+  const s=await maastoon(kohta(),b,4.5,'jalan',e[2]);const pit=s.length?(viimeinen(s)[2]-s[0][2])*1.25:0;
+  if(s.length>1&&pit<=5000&&d-s.vajaa>5){jatka(s,20,'jalan');return{vajaa:s.vajaa,vesi:s.vesi,kavely:pit}}
+  return{vajaa:d,vesi:s.vesi,sokea:s.sokea};
+}
+const matkaT=m=>m<950?Math.round(m/10)*10+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+const selitys=(l,p)=>l.sokea?'Kartta ei lataudu, loppumatkaa '+matkaT(l.vajaa)+' ei voitu tarkistaa. Yksikkö odottaa tiellä.':l.vajaa>40?(l.vesi?(l.vesi===2?'Välissä on vettä':'Kohde on vedessä')+'. Yksikkö jää rantaan '+matkaT(l.vajaa)+' päähän, tarvitaan vene tai helikopteri.':'Yksikkö ei pääse perille, matkaa jää '+matkaT(l.vajaa)+'. Tarvitaan '+(p.maasto?'helikopteri tai vene.':'maastoajoneuvo, vene tai helikopteri.')):l.kavely>600?'Tie loppuu, miehistö kävelee '+matkaT(l.kavely)+'.':'';
+async function reitti({a,b,p}){
+  if(p.lento){
+    if(p.kotiin||p.ilmassa){const r=vapaa([a,b],p.lento,'ilma',0);if(!p.ilmassa)r.push([r[1][0],r[1][1],r[1][2]+60,0,0,'','ilma']);return{rivit:r,matka:vali(a,b),huom:'',vajaa:0}}
+    const c=p.tielasku?await tiepaikka(b):await laskupaikka(b),q=c||b,r=vapaa([a,q],p.lento,'ilma',0);if(p.tielasku&&!c)return{rivit:[],eiTieta:true};
+    if(!c){r.push([q[0],q[1],r[1][2]+60,0,0,'','ilma']);return{rivit:r,matka:vali(a,q),huom:'Laskupaikkaa ei ole lähellä. Helikopteri jää kohteen ylle ja miehistö laskeutuu vinssillä.',vajaa:0}}
+    r.push([q[0],q[1],+(r[1][2]+75).toFixed(1),0,0,'','ilma']);const n=r.length,T=r[n-1][2],l=await loppumatka(r,b,{});
+    const jatko=l.vajaa>40?null:r.slice(n).map(x=>[x[0],x[1],+(x[2]-T).toFixed(1),...x.slice(3)]);
+    return{rivit:r.slice(0,n),matka:vali(a,q),jatko,jatkoM:l.vajaa>40?vali(q,b)*1.3:l.kavely||vali(q,b),huom:p.tielasku?'Laskeutui raivatulle tielle.':'',vajaa:0};
+  }
+  let venev='';if(p.vene){const v=await veneella(a,b,p).catch(()=>null);if(v)return v;venev='Veneelle ei löydy laskupaikkaa kohteen vesistöön. '}
+  const T=await tieta(a,b,p),r=T.rivit;if(!r.length)r.push([a[0],a[1],0,0,0,'','tie'],[a[0],a[1],1,0,0,'','tie']);
+  const l=await loppumatka(r,b,p);
+  return{rivit:r,matka:T.matka,huom:(venev+(T.vara?'Digiroad ei vastaa, rajoitukset on arvioitu tien luokasta. ':'')+(T.ahdas?'Reitillä on puomi tai ahdas kohta. ':'')+selitys(l,p)).trim(),vara:T.vara,vajaa:l.vajaa||0};
+}
+async function veneella(a,b,p){ // autolla veneenlaskupaikkaan, siitä vettä pitkin
+  let g;for(const sade of[2500,7000,16000]){
+    try{g=await ruudukko([b],sade,12,sade>5000?12:13)}catch{return null}
+    const vesi=v=>v===1,s=lahinSolu(g,g.solu(b),vesi,Math.ceil(400/g.m));if(s<0){if(sade===2500)return null;continue}
+    const{D,E}=tayta(g,s,vesi);let V;try{const k=new Set(ruutuAv(12,b,sade>5000?sade*.7:sade));V=new Verkko(await ruudut([...k],[...ruutuAv(12,b,1)]),k)}catch{try{V=await varaverkko([b[0]-sade*.6/MLA,b[1]],[b[0]+sade*.6/MLA,b[1]])}catch{return null}}
+    const eh=[],erilla=new Map(),alussa=V.lahimmat(a,l=>l.t!==8&&l.t!==9,1)[0],eristetty=l=>{let v=erilla.get(l.a);if(v===undefined){const n=V.saari(l);v=!!n&&!(alussa&&alussa.d<300&&n.has(alussa.l.a));if(n)for(const k of n)erilla.set(k,v);else erilla.set(l.a,false)}return v};
+    for(const l of V.l.values()){if(l.b||l.t===8||l.t===9||l.t===1||l.t===14||l.t===15||l.t===21||l.t===2)continue;for(let i=0;i<l.g.length;i+=2){const q=[l.g[i+1]/1e6,l.g[i]/1e6];if(vali(q,b)>sade)continue;const k=lahinSolu(g,g.solu(q),vesi,Math.max(2,Math.round(90/g.m)));if(k<0||D[k]===Infinity)continue;const w=D[k]*g.m/(p.vene/3.6);eh.push({q,k,l,c:w+vali(a,q)*1.35/17})}}
+    if(!eh.length)continue;eh.sort((x,y)=>x.c-y.c);const o=[];for(const e of eh)if(o.every(q=>vali(q.q,e.q)>400)&&!eristetty(e.l)){o.push(e);if(o.length===3)break}if(!o.length)continue; // saarelta, jonne ei pääse autolla, ei lasketa venettä
+    let paras=null;for(const e of o){if(paras&&e.c>loppuaika(paras.rivit))break;let T;try{T=await tieta(a,e.q,p)}catch{continue}const l=T.rivit[T.rivit.length-1];if(!l||vali([l[0],l[1]],e.q)>150)continue;const sol=[e.k];while(E[sol[sol.length-1]]>=0)sol.push(E[sol[sol.length-1]]);
+      const w=suorista(g,sol,vesi).map(g.paikka);if(g.R[g.solu(b)]===1)w[w.length-1]=b;const t=loppuaika(T.rivit),r=[...T.rivit,...vapaa([[l[0],l[1]],w[0]],5,'lasku',t),];const t2=loppuaika(r)+(p.haly?150:300);r.push([w[0][0],w[0][1],t2,0,0,'','lasku'],...vapaa(w,p.vene,'vesi',t2));
+      if(!paras||loppuaika(r)<loppuaika(paras.rivit))paras={rivit:r,matka:T.matka,huom:'',vara:T.vara,vajaa:0}}
+    if(paras){const l=viimeinen(paras.rivit);if(vali([l[0],l[1]],b)>15){const x=await loppumatka(paras.rivit,b,{});paras.vajaa=x.vajaa||0;paras.huom=selitys(x,p)}return paras}
+  }
+  return null;
+}
+/* tielle vievä kohta ja offline-tallennus */
+const esilataa=async(p,sade,pisteet=[])=>{ // kunnan kaikki tiet, päätiet 30 km säteellä ja lähiasemien pihat
+  const pakko=[...new Set([...ruutuAv(12,p,sade+1500),...ruutuAv(10,p,30000),...pisteet.flatMap(q=>ruutuAv(12,q,1500))])];await ruudut(pakko);
+  for(const k of pakko)if(k.startsWith('d10')){const l=muisti.get(k)||await ruutuData(k);if(l.length<2500&&l.some(x=>x.v===undefined))await haeRajoitukset(l).catch(()=>{})}
+  for(const k of pakko){const d=await io.lue(k).catch(()=>null);if(!d)throw virhe('tallennus');if(!d.pida){d.pida=1;await io.pane(k,d)}}return pakko.length};
+const tyot={reitti,esilataa:o=>esilataa(o.p,o.sade,o.pisteet),tyhjenna:async()=>{muisti.clear();await io.tyhjenna?.();return 1}};
+return{...tyot,_:{Verkko,hae,ajo,tiivista,laattaTiet,ruudukko,maastoon,laskupaikka,tiepaikka,rajoitus,vauhti,vali,haeRuutu,ruudut,linkki,tieta,muisti,verkko}};
+};
 /* ===== KÄYTTÖLIITTYMÄ ===== */
 const $=i=>document.getElementById(i),AVAIN='tehtavageneraattori-1';
 let S={v:'tehtava',ala:'',auki:false,hist:[],i:0,luonnos:{},jono:{},paikat:[],poistettu:{},nollattu:0,asetettu:0,muutettu:0};
@@ -1372,7 +1742,7 @@ function piirra(){
   for(const b of $('suodin').children)b.setAttribute('aria-pressed',b.dataset.a===S.ala);
   for(const v of ['tehtava','kalusto','historia','kommentit','tili'])$('v-'+v).hidden=S.v!==v;
   piirraTili();$('ala').hidden=S.v!=='tehtava';$('auki').checked=S.auki;
-  klista();const t=S.hist[S.i];if(!t)return;kentta(t);kartalle(t);
+  klista();const t=S.hist[S.i];if(!t)return;kentta(t);kartalle(t);piirraAjoOsa(t);
   for(const x of ['osoite','kohde','teksti','soittaja','koodi','nimi','kiir','miksi'])$(x).textContent=t[x];
   $('klo').textContent='Klo '+t.klo;$('saa').textContent=iso(t.kk)+', '+t.saa;$('miksi').textContent='Ratkaisi: '+t.miksi;
   $('kiir').className='k'+t.kiir;$('kiir').setAttribute('aria-label','Kiireellisyys '+t.kiir);
@@ -1449,18 +1819,22 @@ function tyyli(){
   const s={version:8,sources:{
     yleis:{type:'geojson',tolerance:.6,data:{type:'FeatureCollection',features:[g('meri','Polygon',[RAJA]),...KARTTA.naap.map(r=>g('naap','Polygon',[r])),...KARTTA.maa.map(r=>g('maa','Polygon',[r])),...KARTTA.jarvi.map(p=>g('jarvi','Polygon',p)),g('rata','MultiLineString',KARTTA.rata),g('tie','MultiLineString',KARTTA.tie),g('vt','MultiLineString',KARTTA.vt),...KUNNAT.map(k=>({type:'Feature',properties:{k:'kunta',n:k[0],w:k[4]},geometry:{type:'Point',coordinates:[SIJ[k[0]][1],SIJ[k[0]][0]]}}))]}},
     peitto:{type:'geojson',data:g('x','Polygon',[[[-20,50],[70,50],[70,76],[-20,76],[-20,50]],RAJA])},
+    ajot:{type:'geojson',tolerance:.2,data:{type:'FeatureCollection',features:[]}},
     vanhat:{type:'geojson',data:{type:'FeatureCollection',features:[]}}},
   layers:[{id:'tausta',type:'background',paint:{'background-color':ULKONA?V.maa:V.vesi}}]};
   const yleis=[pohja('meri',{type:'fill',paint:{'fill-color':V.vesi}}),pohja('naap',{type:'fill',paint:{'fill-color':'#d2d3cb'}}),pohja('maa',{type:'fill',paint:{'fill-color':V.maa}}),pohja('jarvi',{type:'fill',paint:{'fill-color':V.vesi}}),
     pohja('rata',{type:'line',paint:{'line-color':'#8b8b80','line-width':1,'line-dasharray':[4,3]}}),pohja('tie',{type:'line',paint:{'line-color':'#d3a321','line-width':1.4}}),pohja('vt',{type:'line',paint:{'line-color':'#c3161c','line-width':2}})];
   s.layers.push(...yleis);
   if(ULKONA){
-    s.sources.suomi={type:'vector',tiles:['suomi://{z}/{x}/{y}'],minzoom:5,maxzoom:14,bounds:[18.9,59.2,32,70.4],attribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap</a>, VersaTiles'};
+    s.sources.suomi={type:'vector',tiles:['suomi://{z}/{x}/{y}'],minzoom:5,maxzoom:14,bounds:[18.9,59.2,32,70.4],attribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap</a>, VersaTiles, Väylävirasto'};
     s.layers.push(
       v('maasto','land',{type:'fill',minzoom:8,paint:{'fill-antialias':false,'fill-color':['match',['get','kind'],['forest'],V.metsa,['grass','meadow','park','garden','golf_course','village_green','recreation_ground','playground','grassland','heath','scrub'],V.nurmi,['swamp','bog','marsh','wet_meadow','string_bog'],V.suo,['residential'],V.asutus,['industrial','commercial','retail','railway','quarry','landfill','brownfield'],V.teoll,V.maa]}}),
       v('meri','ocean',{type:'fill',paint:{'fill-color':V.vesi}}),
       v('vesi','water_polygons',{type:'fill',filter:['!=',['get','kind'],'glacier'],paint:{'fill-color':V.vesi}}),
-      v('joki','water_lines',{type:'line',minzoom:9,paint:{'line-color':V.vesi,'line-width':leveys(9,.6,14,2,18,7)}}),
+      v('joki','water_lines',{type:'line',minzoom:9,filter:['!=',['get','tunnel'],true],paint:{'line-color':V.vesi,'line-width':leveys(9,.6,14,2,18,7)}}),
+      v('sillat','bridges',{type:'fill',minzoom:13,paint:{'fill-color':'#dcd5c6'}}),v('laiturit','pier_polygons',{type:'fill',minzoom:12,paint:{'fill-color':'#dcd5c6'}}),v('padot','dam_polygons',{type:'fill',minzoom:12,paint:{'fill-color':'#b9b3a6'}}),
+      v('laituriviivat','pier_lines',{type:'line',minzoom:12,paint:{'line-color':'#b9ab90','line-width':leveys(12,.8,14,2,18,7)}}),v('patoviivat','dam_lines',{type:'line',minzoom:12,paint:{'line-color':'#8d877a','line-width':leveys(12,1,14,2,18,7)}}),
+      v('lautat','ferries',{type:'line',minzoom:9,paint:{'line-color':'#23607f','line-width':1.3,'line-dasharray':[4,3]}}),
       v('kiito','streets',{type:'line',minzoom:10,filter:['in',['get','kind'],['literal',['runway','taxiway']]],paint:{'line-color':'#cfccd2','line-width':leveys(10,1,14,8,18,60)}}),
       v('aukiot','street_polygons',{type:'fill',minzoom:13,paint:{'fill-color':'#fbf9f3'}}),
       v('talot','buildings',{type:'fill',minzoom:13.5,paint:{'fill-color':V.talo,'fill-outline-color':V.reuna}}),
@@ -1470,12 +1844,17 @@ function tyyli(){
       v('numerot','addresses',{type:'symbol',minzoom:16.5,...teksti({'text-field':['get','housenumber'],'text-size':12},{'text-color':'#5d5143'})}),
       v('kadunnimet','street_labels',{type:'symbol',minzoom:13,filter:['has','name'],...teksti({'symbol-placement':'line','text-size':['interpolate',['linear'],['zoom'],13,11,18,16],'symbol-spacing':320})}),
       v('tienumerot','street_labels',{type:'symbol',minzoom:8,maxzoom:14,filter:['all',['has','ref'],['in',['get','kind'],['literal',['motorway','trunk','primary','secondary']]]],...teksti({'symbol-placement':'point','text-field':['get','ref'],'text-size':12,'text-padding':18},{'text-color':'#fff','text-halo-color':'#8f1a14','text-halo-width':2.5})}),
+      v('suunnat','streets',{type:'symbol',minzoom:16,filter:['any',['==',['get','oneway'],true],['==',['get','oneway_reverse'],true]],layout:{'symbol-placement':'line','symbol-spacing':140,'text-field':['case',['==',['get','oneway_reverse'],true],'←','→'],'text-font':font,'text-size':16,'text-keep-upright':false},paint:{'text-color':'#5d5143'}}),
+      v('liittymat','street_labels_points',{type:'symbol',minzoom:11,filter:['==',['get','kind'],'motorway_junction'],...teksti({'text-field':['coalesce',['get','ref'],fi],'text-size':12},{'text-color':'#8f1a14'})}),
+      v('jokinimet','water_lines_labels',{type:'symbol',minzoom:11,filter:['!=',['get','tunnel'],true],...teksti({'symbol-placement':'line','text-size':12,'symbol-spacing':350},{'text-color':'#23607f'})}),
       v('vesinimet','water_polygons_labels',{type:'symbol',minzoom:9,...teksti({'text-size':12},{'text-color':'#23607f'})}),
       v('paikat','place_labels',{type:'symbol',filter:['step',['zoom'],['in',['get','kind'],['literal',['capital','state_capital','city']]],7,['in',['get','kind'],['literal',['capital','state_capital','city','town']]],10,['in',['get','kind'],['literal',['capital','state_capital','city','town','village','suburb']]],12.5,true],
         ...teksti({'text-size':['match',['get','kind'],['capital','state_capital','city'],17,['town'],15,13],'symbol-sort-key':['-',0,['coalesce',['get','population'],0]]},{'text-halo-width':2})}));
   }
   s.layers.push({id:'peitto',type:'fill',source:'peitto',paint:{'fill-color':'#d2d3cb'}});
   s.layers.push({id:'p-kunta',type:'symbol',source:'yleis',filter:['all',['==',['get','k'],'kunta'],['>=',['get','w'],['step',['zoom'],150000,5.5,50000,7,15000,8,5000,9,0]]],...teksti({'text-field':['get','n'],'text-size':14,'text-offset':[0,-.9],'symbol-sort-key':['-',0,['get','w']]},{'text-halo-width':2})});
+  const ajo=(id,o,p)=>({id,type:'line',source:'ajot',...o,layout:{'line-cap':'round','line-join':'round'},paint:p});
+  s.layers.push(ajo('ajoreuna',{},{'line-color':'#fff','line-width':8,'line-opacity':.8}),ajo('ajotie',{filter:['!=',['get','m'],true]},{'line-color':['get','c'],'line-width':4.5}),ajo('ajomuu',{filter:['==',['get','m'],true]},{'line-color':['get','c'],'line-width':4,'line-dasharray':[.2,2]}));
   s.layers.push({id:'vanhat',type:'circle',source:'vanhat',paint:{'circle-radius':6,'circle-color':'#14150f','circle-stroke-width':2,'circle-stroke-color':'#fff'}});
   return s;
 }
@@ -1587,20 +1966,20 @@ function offTila(){
 }
 $('tallennakunta').onclick=async()=>{
   const n=S.hist[S.i]?.kunta;if(!n||tallentaa)return;
-  const j=kunnanLaatat(n),kaikki=j.length||1;let tehty=0,tavut=0,vika='';tallennusVika='';
+  const j=kunnanLaatat(n),kaikki=j.length||1;let tehty=0,tavut=0,vika='',tieVika='';tallennusVika='';
   try{navigator.storage?.persist?.()?.catch?.(()=>{})}catch{}
   tallentaa=n+' 0 %';offTila();
   const tyo=async()=>{let q;while(!vika&&(q=j.shift())){
     try{const d=await lataa(...q),k=q.join('/');tavut+=d.byteLength;if(!(await varasto.onko(k))&&!(await varasto.pane(k,d)))vika='Laitteen tila ei riitä'}
     catch{vika='Yhteys katkesi, yritä uudelleen'}
     tehty++;tallentaa=n+' '+Math.min(99,Math.round(tehty/kaikki*100))+' %';offTila()}};
-  try{await Promise.all([tyo(),tyo(),tyo(),tyo()]);if(!vika&&!(await varasto.kunta({nimi:n,tavut})))vika='Laitteen tila ei riitä'}
-  finally{tallentaa=null;tallennusVika=vika;await paivitaOmat();if(vika)setTimeout(()=>{tallennusVika='';offTila()},6000)}
+  try{await Promise.all([tyo(),tyo(),tyo(),tyo()]);if(!vika){tallentaa=n+', tiet';offTila();try{await teeTyo('esilataa',{p:SIJ[n],sade:{K:5000,T:4000,M:3000}[KUNNAT.find(x=>x[0]===n)?.[1]]||3000,pisteet:lahiasemat(SIJ[n])})}catch{tieVika='Kartta tallessa, tiet eivät'}}if(!vika&&!(await varasto.kunta({nimi:n,tavut})))vika='Laitteen tila ei riitä'}
+  finally{vika=vika||tieVika;tallentaa=null;tallennusVika=vika;await paivitaOmat();if(vika)setTimeout(()=>{tallennusVika='';offTila()},6000)}
 };
 let poistoAjastin;
 $('offtyhjenna').onclick=async()=>{const b=$('offtyhjenna'),alku='Poista tallennetut kartat';clearTimeout(poistoAjastin);
   if(b.textContent!=='Poista varmasti'){b.textContent='Poista varmasti';poistoAjastin=setTimeout(()=>{b.textContent=alku},5000);return}
-  b.textContent=alku;await varasto.tyhjenna();purettu.clear();await paivitaOmat();pohjaTila()};
+  b.textContent=alku;await varasto.tyhjenna();teeTyo('tyhjenna').catch(()=>{});purettu.clear();await paivitaOmat();pohjaTila()};
 if(ULKONA){setTimeout(siivoa,15000);if(isSecureContext)navigator.serviceWorker?.register('sw.js').catch(()=>{})}
 /* ===== TEHTÄVÄN OIKEA PAIKKA =====
    Pelaajalle näkymätön kerros. Kunta ja taajama arvotaan väkiluvun mukaan (KUNNAT, ASUTUS).
@@ -2027,13 +2406,272 @@ function kaynnistaTili(){
   addEventListener('pagehide',()=>{talleta(false);if(pilvi.odottaa)synkkaa()});
   addEventListener('storage',e=>{if(e.key!==avain()||!e.newValue)return;try{const y=yhdistaPelit(S,JSON.parse(e.newValue));if(vakio(pilviOsa(y))!==vakio(pilviOsa(siisti(S)))){S=y;piirra()}}catch{}}); // toinen välilehti
 }
+/* ===== YKSIKÖT LIIKKEELLÄ =====
+   Yksikkö lähtee lähimmältä sopivalta asemalta ja ajaa REITITTIMEN laskeman matkan peliajassa. */
+const ASEMAT=(()=>{const o={};for(const k in ASEMAT_RAAKA)o[k]=ASEMAT_RAAKA[k].split(';').map(s=>{const[a,b,...n]=s.split(' '),vpk=n.join(' ').endsWith('*');return{s:[+a,+b],n:n.join(' ').replace('*',''),vpk,k}});return o})();
+const kunnanTiedot=new Map(KUNNAT.map(k=>[k[0],k]));
+const asemanKunta=a=>a.kunta===undefined?a.kunta=kuntaKohdassa(...a.s)||'':a.kunta;
+const vakiluku=a=>kunnanTiedot.get(asemanKunta(a))?.[4]||0;
+const asemanNimi=a=>{const n=a.n||asemanKunta(a)||'Tuntematon';return a.k==='HE'||/sairaala|Tays|Nova|asema$|keskus$/.test(n)?n:a.k==='PO'?n+' poliisiasema':a.k==='EN'?n+' ensihoitoasema':a.vpk?(n==='VPK'?asemanKunta(a)+' VPK':n+' VPK'):n+' paloasema'};
+/* harvinaisempi kalusto on vain isommilla paikkakunnilla: pienin väkiluku */
+const VAKEA={P2:60000,P3:20000,JOKE:100000,VA:60000,RA:20000,KOU:60000,KE:60000,PSA:50000,PT:20000,NL:15000,TI:20000,KA:20000,JVT:20000,VLA:15000,NOS:100000,ELA:50000,LE:50000,PHA:30000,TEL:20000,HY:40000,'ÖA':30000,KKE:60000,'KÖ':20000,KVE:20000,KVA:50000,KSO:60000,'KSÄ':30000,ROB:100000,DRO:20000,PVP:20000,TPK:20000,RAU:50000,
+  L4:40000,TEHO:80000,BAR:60000,AVE:20000,LPV:60000,KJO:20000,KOI:25000,LIP:20000,MP:30000,RAS:30000,RIK:15000,TEK:40000,HEVI:100000,KAR:200000,POM:200000,PVE:20000,PJE:30000,PMK:15000,PKE:5000,RAT:200000,'PYÖ':50000,PDR:20000,VAN:40000,BUS:100000};
+const RASKAAT='JOKE SA SSA SÄ VA RA KOU KE PSA PT NL TI JVT VLA NOS LE PHA KKE KÖ KVE KVA KSO KSÄ PEV ROB LKA TPK PVP RAU KA BUS HEVI POM'.split(' '),HITAAT='SÄ VLA KOU NOS KKE KÖ KVE KVA KSO KSÄ PEV RAU'.split(' ');
+const MAASTO={MAA:22,MK:22,TEL:12,KEL:35,PMK:22,PKE:35,RAT:10},KARRY='MK TEL KEL PMK PKE RAT'.split(' '),VENEET={VE:50,JET:60,HY:55,'ÖA':35,AVE:50,PVE:55,PJE:60},LENTO={FHH:230,LEN:200};
+function profiili(id,haly,talvi,liukas){
+  const p={haly,talvi,liukas,raskas:RASKAAT.includes(id),katto:120,hkatto:155};
+  if(p.raskas){p.katto=80;p.hkatto=HITAAT.includes(id)?90:100}
+  if(['HO','PER','TEHO','BAR','YKS','SII','LPV','KSA','MA','VAN','MAI'].includes(id))p.hkatto=140;
+  if(VENEET[id]||KARRY.includes(id)){p.katto=80;p.hkatto=100}
+  if(MAASTO[id]){p.maasto=MAASTO[id];if(KARRY.includes(id)){p.purku=90;p.metsaan=true}if(['TEL','KEL','PKE'].includes(id))p.suolle=true}
+  if(VENEET[id])p.vene=VENEET[id];if(LENTO[id])p.lento=LENTO[id];if(id==='LEN')p.ilmassa=true;if(p.liukas){p.katto=Math.min(p.katto,p.raskas?70:90);p.hkatto=Math.round(p.hkatto*.8)}
+  if(id==='MP'){p.hkatto=170;p.kapea=15}if(id==='PYÖ'){p.katto=20;p.hkatto=26;p.kapea=20}
+  return p;
+}
+const etaisyys=(a,b)=>Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111320*Math.cos((a[0]+b[0])/2/57.29578));
+function asemat(id,paikka){
+  const r=YKSIKOT[id].r,min=VAKEA[id]||0;let l=['FHH','FHM'].includes(id)?ASEMAT.HE:r==='PO'?ASEMAT.PO:r==='EN'?(id==='EVY'?ASEMAT.PE:[...ASEMAT.EN,...ASEMAT.PE.filter(a=>!a.vpk&&vakiluku(a)>=(['HO','PER','YKS'].includes(id)?4000:20000))]):ASEMAT.PE.filter(a=>!a.vpk||['SA','KSA','SÄ','MA','EVY'].includes(id));
+  if(id==='LKA')l=ASEMAT.PE.filter(a=>/^Lentoasema/.test(a.n));
+  const varattu=a=>AJ.y.filter(u=>u.y===id&&u.as[0]===a.s[0]&&u.as[1]===a.s[1]).length,kap=a=>r==='PO'?3:r==='EN'&&a.k==='EN'?3:1;
+  const o=l.map(a=>({a,d:etaisyys(a.s,paikka)})).sort((x,y)=>x.d-y.d);const saari=q=>/^Ahven|^Maarian|^Brändö|^Eckerö|^Finström|^Föglö|^Geta|^Hammarland|^Jomala|^Kumlinge|^Kökar|^Lemland|^Lumparland|^Saltvik|^Sottunga|^Sund|^Vårdö/.test(q);
+  const kohde=saari(kuntaKohdassa(...paikka)||'');return o.filter(q=>(q.d<30000||saari(asemanKunta(q.a))===kohde||q.a.k==='HE')&&varattu(q.a)<kap(q.a)&&(!min||vakiluku(q.a)>=min||kohde)).slice(0,3);
+}
+
+const lahiasemat=p=>['PE','EN','PO'].flatMap(k=>ASEMAT[k].map(a=>({s:a.s,d:etaisyys(a.s,p)})).filter(x=>x.d<45000).sort((x,y)=>x.d-y.d).slice(0,k==='PE'?8:3).map(x=>x.s));
+/* ---- taustasäie ---- */
+const IO=function(puraLaatta,pyydaLaatta){
+  let p=null,auki_=0;const jono=[];const auki=()=>p||=new Promise((ok,ei)=>{const r=indexedDB.open('suomitiet',1);r.onupgradeneeded=()=>{r.result.createObjectStore('r').createIndex('klo','klo')};r.onsuccess=()=>{const d=r.result;d.onversionchange=()=>{d.close();p=null};d.onclose=()=>{p=null};ok(d)};r.onerror=()=>{p=null;ei(r.error)};r.onblocked=()=>{p=null;ei(new Error('varattu'))}});
+  const teko=async(m,f)=>{const d=await auki();return new Promise((ok,ei)=>{const t=d.transaction('r',m),r=f(t.objectStore('r'));if(m==='readonly'){r.onsuccess=()=>ok(r.result);r.onerror=()=>ei(r.error)}else{t.oncomplete=()=>ok();t.onabort=t.onerror=()=>ei(t.error)}})};
+  const karsi=()=>teko('readwrite',s=>{const c=s.count();c.onsuccess=()=>{let n=c.result-450;if(n>0){n+=100;s.index('klo').openCursor().onsuccess=e=>{const k=e.target.result;if(!k||n--<=0)return;if(!k.value.pida)k.delete();k.continue()}}};return c}).catch(()=>{});
+  setTimeout(karsi,20000);
+  return{lue:k=>teko('readonly',s=>s.get(k)),pane:(k,v)=>teko('readwrite',s=>s.put(v,k)),tyhjenna:()=>teko('readwrite',s=>s.clear()),
+    hae:async(url,runko)=>{while(auki_>=6)await new Promise(r=>jono.push(r));auki_++;try{for(let i=0;;i++){const c=new AbortController(),a=setTimeout(()=>c.abort(),30000);try{const r=await fetch(url+'?'+runko,{signal:c.signal});if(!r.ok)throw new Error('digiroad '+r.status);return JSON.parse(await r.text())}catch(e){if(i>=2||navigator.onLine===false)throw e;await new Promise(r=>setTimeout(r,500*3**i))}finally{clearTimeout(a)}}}finally{auki_--;const n=jono.shift();if(n)n()}},
+    laatta:async(z,x,y,k)=>puraLaatta(await pyydaLaatta(z,x,y),k)};
+};
+const annaLaatta=async(z,x,y)=>suomessa(z,x,y)?lataa(z,x,y):TYHJA();
+let tyontekija=null,tyoNro=0,saie=null;const odottavat=new Map();
+function kaynnistaTyo(){
+  const paa=()=>{const r=REITITIN(IO(puraLaatta,annaLaatta));tyontekija={teko:(n,a)=>r[n](a)}};
+  try{
+    const src=`'use strict';const purku=${puraLaatta.toString()};const odota=new Map();let nro=0;const R=(${REITITIN.toString()})((${IO.toString()})(purku,(z,x,y)=>new Promise((ok,ei)=>{const n=++nro;odota.set(n,[ok,ei]);postMessage({laatta:[z,x,y],n})})));
+onmessage=async e=>{const d=e.data;if(d.laattaVastaus){const o=odota.get(d.n);odota.delete(d.n);d.v?o[0](d.v):o[1](new Error('laatta'));return}try{postMessage({n:d.n,tulos:await R[d.t](d.a)})}catch(x){postMessage({n:d.n,vika:x&&x.koodi||String(x&&x.message||x)})}};`;
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),w=new Worker(url);
+    w.onmessage=async e=>{const d=e.data;if(d.laatta){let v=null;try{v=await annaLaatta(...d.laatta)}catch{}w.postMessage({laattaVastaus:1,n:d.n,v},v?[v]:[]);return}const o=odottavat.get(d.n);if(!o)return;odottavat.delete(d.n);d.vika?o[1](Object.assign(new Error(d.vika),{koodi:d.vika})):o[0](d.tulos)};
+    w.onerror=()=>{const o=[...odottavat.values()];odottavat.clear();try{w.terminate()}catch{}paa();for(const x of o)x[1](new Error('tyo'))};
+    saie=w;tyontekija={teko:(t,a)=>new Promise((ok,ei)=>{const n=++tyoNro;odottavat.set(n,[ok,ei]);w.postMessage({n,t,a})})};
+  }catch{paa()}
+}
+const teeTyo=(t,a)=>{if(!tyontekija)kaynnistaTyo();let k;return Promise.race([tyontekija.teko(t,a),new Promise((_,ei)=>{k=setTimeout(()=>{if(saie){try{saie.terminate()}catch{}saie=null;tyontekija=null;const o=[...odottavat.values()];odottavat.clear();for(const x of o)x[1](new Error('aika'))}ei(new Error('aika'))},t==='reitti'?120000:900000)})]).finally(()=>clearTimeout(k))};
+
+/* ---- tila ---- */
+let AJ={klo:0,x:1,tauko:false,y:[]},ajAvain='',seuraa=null,ajMuuttui=0;
+const ajAv=()=>'ajot:'+avain();
+function lueAjot(){
+  ajAvain=ajAv();let d=null;try{d=JSON.parse(localStorage.getItem(ajAvain))}catch{}
+  const ok=q=>Array.isArray(q)&&q.length===2&&q.every(Number.isFinite);
+  AJ={klo:+d?.klo||0,x:[1,10,60].includes(d?.x)?d.x:1,tauko:!!d?.tauko,y:(Array.isArray(d?.y)?d.y:[]).filter(u=>u&&YKSIKOT[u.y]&&ok(u.k)&&ok(u.as)&&(!u.r||Array.isArray(u.r)&&u.r.length>1&&u.r.every(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])&&Number.isFinite(q[2]))))};
+  const kesken=[];
+  for(const u of AJ.y){if(!u.r){u.tila='vika';u.uusinta=0}else if(u.tila==='haku'){if(u.paluu){u.paluu=false;u.tila='ajo';kesken.push(u)}else{u.tila='kohteessa';if(u.vaihe)u.vaihe='nouto'}}delete u.pito;delete u.laskee} // laskenta katkesi sivun sulkemiseen
+  if(kesken.length)setTimeout(()=>{for(const u of kesken)if(AJ.y.includes(u))palauta(u)});
+  seuraa=null;ajMuuttui++;
+}
+let ajTalletettu=0;
+function talletaAjot(){ajTalletettu=Date.now();try{AJ.y.length?localStorage.setItem(ajAvain,JSON.stringify(AJ)):localStorage.removeItem(ajAvain)}catch{}}
+const VIAT={verkko:'Tietietoja ei saatu. Yritetään uudelleen.',eitieta:'Kohteeseen ei löydy tietä.',alue:'Alue on liian iso.'};
+const liukasta=t=>/lumi|lunta|räntä|jää|liuk|pyry|pakka/i.test((t?.saa||'')+' '+(t?.keli||''));
+const lentokielto=t=>/myrsky|sumu|jäätävä|lumisade/i.test(t?.saa||'');
+const talviko=t=>/marras|joulu|tammi|helmi|maalis/i.test(t?.kk||'')||(!t?.kk&&[10,11,0,1,2].includes(new Date().getMonth()));
+
+function laheta1(t,id,haly,lisa){
+  if(AJ.y.length>=40)return ajoViesti('Enintään 40 yksikköä voi olla liikkeellä.');
+  if(!t?.sij)return ajoViesti('Tehtävällä ei ole paikkaa kartalla.');
+  if(id==='FHH'&&lentokielto(t)){ajoViesti('Sää estää lentämisen, FinnHEMS lähtee maayksikkönä.');id='FHM'}
+  if(id==='LEN'&&lentokielto(t))return ajoViesti('Sää estää lentämisen.');
+  if((id==='KEL'||id==='PKE')&&!talviko(t))return ajoViesti('Moottorikelkka tarvitsee lunta.');
+  const e=asemat(id,t.sij);if(!e.length)return ajoViesti(YKSIKOT[id].n+': vapaata yksikköä ei ole lähellä.');
+  if(id==='PYÖ'&&e[0].d>15000)return ajoViesti('Polkupyöräpartio on liian kaukana.');
+  const u={id:uid(),y:id,tid:t.id,k:[...t.sij],os:t.osoite,talvi:talviko(t),liukas:liukasta(t),haly,kolari:t.koodi==='203'||t.koodi==='204',tila:'haku',t0:0,r:null,as:e[0].a.s,asn:asemanNimi(e[0].a),vpk:e[0].a.vpk};
+  Object.assign(u,lisa);AJ.y.push(u);ajMuuttui++;reitita(u,e.map(x=>({s:x.a.s,n:asemanNimi(x.a),vpk:x.a.vpk,d:x.d})));return u;
+}
+const viive=(id,vpk,haly)=>{const r=YKSIKOT[id].r;return id==='FHH'?180:vpk?300:r==='PO'?20:haly?60:120};
+async function reitita(u,ehdokkaat){
+  u.tila='haku';ajMuuttui++;const p=profiili(u.y,u.haly,u.talvi,u.liukas),pyynto=u.pyynto=uid();
+  try{
+    const e=ehdokkaat||[{s:u.as,n:u.asn,vpk:u.vpk,d:etaisyys(u.as,u.k)}];let r=null,paras=null,vika=null;
+    /* vajaaksi jäävä reitti on huono: silloin kokeillaan muitakin asemia. Samoin jos järvi tai lahti kiertää matkan pitkäksi */
+    const kesto=(r,q)=>r.rivit[r.rivit.length-1][2]+viive(u.y,q.vpk,u.haly)+(r.vajaa>40?1800+r.vajaa:0);
+    for(const q of e){if(!elossa(u,pyynto))return;if(r&&q.d/(p.lento?60:p.raskas?22:28)+viive(u.y,q.vpk,u.haly)>=kesto(r,paras))continue;
+      try{const x=await teeTyo('reitti',{a:q.s,b:u.k,p});if(x.rivit?.length>1&&(!r||kesto(x,q)<kesto(r,paras))){r=x;paras=q}}catch(x){vika=vika&&vika.koodi!=='eitieta'?vika:x}}
+    if(!r)throw vika||new Error('eitieta');
+    if(!elossa(u,pyynto))return;if(!r.rivit||r.rivit.length<2)throw new Error('eitieta');
+    if(r.jatkoM!==undefined)jatkoKuntoon(u,r);if(u.vaihe==='nouto')katkaise(u,r);
+    Object.assign(u,{r:r.rivit,vajaa:Math.round(r.vajaa||0),matka:r.matka,huom:r.huom||'',as:paras.s,asn:paras.n,vpk:paras.vpk,t0:AJ.klo+viive(u.y,paras.vpk,u.haly),tila:'ajo',vara:!!r.vara});delete u.uusinta;
+  }catch(x){if(!elossa(u,pyynto))return;u.tila='vika';u.vika=VIAT[x.koodi]||VIAT.verkko;u.yritys=(u.yritys||0)+1;u.uusinta=Date.now()+(x.koodi==='eitieta'?6e5:Math.min(120000,10000*u.yritys));u.eh=ehdokkaat}
+  ajMuuttui++;talletaAjot();
+}
+const elossa=(u,p)=>AJ.y.includes(u)&&u.pyynto===p;
+const poistaYks=u=>{AJ.y=AJ.y.filter(x=>x!==u);if(seuraa===u.id)seuraa=null;ajMuuttui++;talletaAjot()};
+function kohta(u,klo=AJ.klo){ // paikka reitillä: {q,i,v,raj,katu,laji,jalj}
+  const r=u.r,t=klo-u.t0;if(!r)return{q:u.as,i:0,v:0,laji:'',jalj:0};const n=r.length;
+  if(t<=0)return{q:[r[0][0],r[0][1]],i:0,v:0,laji:'asema',jalj:r[n-1][2]-t};
+  if(t>=r[n-1][2])return{q:[r[n-1][0],r[n-1][1]],i:n-1,v:0,laji:r[n-1][6],jalj:0,perilla:true};
+  let a=0,b=n-1;while(b-a>1){const m=a+b>>1;r[m][2]<=t?a=m:b=m}const A=r[a],B=r[b],D=B[2]-A[2]||1,x=(t-A[2])/D;
+  /* tasainen kiihtyvyys pisteiden välissä */const s=A[3]+B[3]>0?(2*A[3]*x+(B[3]-A[3])*x*x)/(A[3]+B[3]):x,f=Math.max(0,Math.min(1,s));
+  return{q:[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f],i:a,v:A[3]+(B[3]-A[3])*x,raj:B[4],katu:B[5]||A[5],laji:B[6],jalj:r[n-1][2]-t};
+}
+const TIELAJI=['tie','polku','vastaan','lossi','asema'];
+/* ---- kopterin lasku ja miehistön kyyti ---- */
+const LYHYT=300; // tämän verran miehistö kävelee varusteiden kanssa
+const loppuT=r=>r[r.length-1][2],siirrä=(r,T)=>r.map(x=>[x[0],x[1],+(x[2]+T).toFixed(1),...x.slice(3)]);
+function jatkoKuntoon(u,r){ // lyhyt matka jalan, pitkälle tarvitaan kyyti
+  delete u.jatko;delete u.jm;if(r.jatko&&r.jatkoM<=LYHYT){if(r.jatko.length)r.rivit=r.rivit.concat(siirrä(r.jatko,loppuT(r.rivit)));return}
+  u.jatko=r.jatko;u.jm=Math.round(r.jatkoM);
+}
+function katkaise(u,r){ // hakija jää tielle, miehistö kävelee auton luo
+  let n=r.rivit.length;while(n>2&&r.rivit[n-1][6]==='jalan')n--;u.kavely=Math.min(1500,loppuT(r.rivit)-r.rivit[n-1][2]);r.rivit=r.rivit.slice(0,n);r.vajaa=0;r.huom='';
+}
+/* iso kolari: tie on raivattu kopterille, kun paikalla on vähintään kaksi pelastuksen tai poliisin autoa */
+const raivattu=u=>u.kolari&&AJ.y.filter(x=>x.tid===u.tid&&x.tila==='kohteessa'&&!(x.vajaa>40)&&['PE','PO'].includes(YKSIKOT[x.y].r)&&!LENTO[x.y]).length>1;
+async function tielasku(u){
+  if(u.laskee)return;u.laskee=true;const pyynto=u.pyynto;
+  try{const c=kohta(u),x=await teeTyo('reitti',{a:c.q,b:u.k,p:{...profiili(u.y,true),tielasku:true}});
+    if(!elossa(u,pyynto)||u.tila!=='ajo'||u.paluu||x.eiTieta||kohta(u).laji!=='ilma')return;
+    const nyt=kohta(u).q,s=loppuT(x.rivit),l=x.rivit[1],t=etaisyys(nyt,[l[0],l[1]])/(LENTO[u.y]/3.6);u.lisaT=(u.lisaT||0)+AJ.klo-u.t0;
+    x.rivit=[[...nyt,0,LENTO[u.y],0,'','ilma'],[l[0],l[1],+t.toFixed(1),LENTO[u.y],0,'','ilma'],[l[0],l[1],+(t+75).toFixed(1),0,0,'','ilma']];jatkoKuntoon(u,x);Object.assign(u,{r:x.rivit,t0:AJ.klo,huom:x.huom});ajMuuttui++;talletaAjot();
+  }catch{}finally{delete u.laskee}
+}
+const kelpaaKyytiin=v=>!LENTO[v.y]&&!VENEET[v.y]&&!KARRY.includes(v.y)&&!['MP','PYÖ','RAT'].includes(v.y)&&!v.paluu&&!v.kyyti&&!(v.vajaa>40);
+const etusija=v=>YKSIKOT[v.y].r==='PO'?0:['L4','KJO','P3','MA','MAA'].includes(v.y)?1:RASKAAT.includes(v.y)?3:YKSIKOT[v.y].r==='EN'?2:1;
+function kavellen(u){ // miehistö lähtee kävelemään
+  if(!u.jatko?.length){u.huom='Miehistö ei pääse kohteeseen, matkaa '+kmT(u.jm)+'.';u.vajaa=u.jm;u.tila='kohteessa'}
+  else{const T=loppuT(u.r);u.r=u.r.concat(siirrä(u.jatko,T));u.t0=AJ.klo-T;u.tila='ajo';u.huom='Miehistö käveli laskupaikalta '+kmT(u.jm)+'.'}
+  delete u.jatko;for(const v of AJ.y)if(v.kyyti===u.id&&v.vaihe!=='vie')delete v.kyyti;ajMuuttui++;talletaAjot();
+}
+function hoidaKyyti(u){
+  u.odKlo??=AJ.klo;const v=AJ.y.find(v=>v.kyyti===u.id);
+  if(AJ.klo-u.odKlo>1200&&u.jatko?.length&&!(v&&v.tila==='ajo'))return kavellen(u);
+  if(v){if(v.tila==='kohteessa'&&!v.vaihe)nouda(v,u);return}
+  if(u.jatko?.length&&u.jm/1.25<120)return kavellen(u);
+  const oma=AJ.y.filter(x=>x.tid===u.tid&&x!==u&&kelpaaKyytiin(x)),paikalla=oma.filter(x=>x.tila==='kohteessa').sort((x,y)=>etusija(x)-etusija(y))[0];
+  if(paikalla&&!(u.eiKyytia||[]).includes(paikalla.id)){paikalla.kyyti=u.id;nouda(paikalla,u);return}
+  if(oma.some(x=>x.tila==='ajo'&&AJ.klo>x.t0&&loppuT(x.r)-(AJ.klo-x.t0)<420))return; // auto on kohta perillä
+  if(!u.tilattu){u.tilattu=true;const l=u.r[u.r.length-1],t={id:u.tid,sij:[l[0],l[1]],osoite:u.os,kk:u.talvi?'tammikuu':'heinäkuu',saa:u.liukas?'lumi':''},x=laheta1(t,'PAR',true,{kyyti:u.id,vaihe:'nouto',vk:u.k,kolari:false});
+    if(x)ajoViesti('Poliisipartio lähtee hakemaan kopterin miehistöä.');else if(u.jatko?.length)kavellen(u);return}
+  if(!oma.length&&AJ.klo-u.odKlo>60)kavellen(u);
+}
+async function nouda(v,u){ // auto paikalta kopterille
+  const c=kohta(v),l=u.r[u.r.length-1],pyynto=v.pyynto=uid();let q=c.q;for(let i=v.r.length-1;i>=0;i--)if(TIELAJI.includes(v.r[i][6])){q=[v.r[i][0],v.r[i][1]];break}
+  v.vk=[...v.k];v.vaihe='nouto';v.tila='haku';v.pito=c.q;ajMuuttui++;
+  try{const x=await teeTyo('reitti',{a:q,b:[l[0],l[1]],p:profiili(v.y,true,v.talvi,v.liukas)});if(!elossa(v,pyynto))return;if(x.vajaa>40)throw 0;katkaise(v,x);
+    Object.assign(v,{r:x.rivit,t0:AJ.klo+20,tila:'ajo',matka:x.matka,vajaa:0,huom:''});
+  }catch{if(!elossa(v,pyynto))return;v.tila='kohteessa';delete v.vaihe;delete v.kyyti;(u.eiKyytia||=[]).push(v.id)}
+  delete v.pito;ajMuuttui++;talletaAjot();
+}
+async function vie(v){ // miehistö autoon ja kohteeseen
+  const l=v.r[v.r.length-1],pyynto=v.pyynto=uid(),a=[l[0],l[1]];v.tila='haku';ajMuuttui++;
+  for(let k=0;;k++)try{
+    const x=await teeTyo('reitti',{a,b:v.vk,p:profiili(v.y,true,v.talvi,v.liukas)});if(!elossa(v,pyynto))return;
+    const u=AJ.y.find(u=>u.id===v.kyyti&&u.tila==='kyytiin'),kav=u?Math.round(v.kavely||0):0,lahto=kav+20;
+    if(u){const T=loppuT(u.r);u.r=u.r.concat([[...a,T+kav,0,0,'','jalan'],[...a,T+lahto,0,0,'','jalan']],siirrä(x.rivit,T+lahto).slice(1).map(r=>[...r.slice(0,6),TIELAJI.includes(r[6])?'kyyti':r[6]]));u.t0=AJ.klo-T;u.tila='ajo';u.vajaa=Math.round(x.vajaa||0);u.huom=x.huom||'';delete u.jatko;u.kyydissa=v.id}
+    Object.assign(v,{r:x.rivit,k:v.vk,t0:AJ.klo+lahto,tila:'ajo',vaihe:u?'vie':'takaisin',matka:x.matka,vajaa:Math.round(x.vajaa||0),huom:x.huom||''});break;
+  }catch{if(!elossa(v,pyynto))return;if(k>2){v.tila='kohteessa';delete v.vaihe;const u=AJ.y.find(u=>u.id===v.kyyti);delete v.kyyti;if(u&&u.tila==='kyytiin')kavellen(u);break}await uni(5000)}
+  ajMuuttui++;talletaAjot();
+}
+async function palauta(u){
+  if(!u.r||AJ.klo<u.t0&&!u.vaihe||u.tila==='haku'&&u.paluu)return poistaYks(u);if(u.paluu)return;delete u.kyyti;delete u.vaihe;delete u.jatko;
+  const c=kohta(u),p=profiili(u.y,false,u.talvi,u.liukas),klo=AJ.klo,r=u.r;u.paluu=true;u.tila='haku';const pyynto=u.pyynto=uid();ajMuuttui++;
+  const loppu=[[...c.q,0,0,0,'',c.laji==='asema'?'tie':c.laji]];let tie=c.q,T=0;
+  if(!TIELAJI.includes(c.laji)&&c.laji!=='ilma'){let nyt=Math.min(klo-u.t0,r[r.length-1][2]);for(let i=c.perilla?c.i-1:c.i;i>=0;i--){const l=r[i+1]?.[6]||'';if(TIELAJI.includes(l)||l==='ilma')break;T+=nyt-r[i][2];nyt=r[i][2];loppu.push([r[i][0],r[i][1],T,r[i][3],0,'',l]);tie=[r[i][0],r[i][1]]}}
+  u.pito=c.q;delete p.vene;delete p.maasto;p.kotiin=true;
+  try{
+    let x;for(let k=0;;k++)try{x=await teeTyo('reitti',{a:tie,b:u.as,p});break}catch(e){if(k>3||!elossa(u,pyynto))throw e;await uni(8000)}
+    if(!elossa(u,pyynto))return;
+    u.r=loppu.concat(x.rivit.filter(q=>!['jalan','maasto','lasku'].includes(q[6])).map(q=>[q[0],q[1],+(q[2]+T+5).toFixed(1),...q.slice(3)]));u.t0=AJ.klo;u.matka=x.matka;u.haly=false;u.huom='';u.tila='ajo';delete u.pito;ajMuuttui++;talletaAjot();
+  }catch{if(elossa(u,pyynto))poistaYks(u)}
+}
+
+/* ---- kello ---- */
+let viimeksi=0,listaKlo=0,piirretty=-1;
+function tikki(){
+  const nyt=performance.now(),dt=Math.min(3600,(nyt-viimeksi)/1000);viimeksi=nyt;
+  if(ajAv()!==ajAvain){talletaAjot();lueAjot()}
+  if(!AJ.y.length&&piirretty===ajMuuttui)return;
+  if(!AJ.tauko)AJ.klo+=dt*AJ.x;
+  for(const u of [...AJ.y]){
+    if(u.tila==='vika'&&Date.now()>(u.uusinta||0)){u.uusinta=Infinity;reitita(u,u.eh)}
+    if(u.tila==='ajo'&&u.kolari&&u.y==='FHH'&&!u.paluu&&!u.kysytty&&AJ.klo>u.t0&&u.r[u.r.length-1][6]!=='kyyti'){const l=u.r.findLast(x=>x[6]==='ilma'),j=l[2]-(AJ.klo-u.t0);if(j<200&&j>76&&raivattu(u)){u.kysytty=true;tielasku(u)}}
+    if(u.tila==='ajo'&&!u.laskee&&AJ.klo-u.t0>=u.r[u.r.length-1][2]){if(u.paluu)poistaYks(u);else if(u.jm&&u.r[u.r.length-1][6]==='ilma'){u.tila='kyytiin';u.odKlo=AJ.klo;ajMuuttui++;talletaAjot()}else if(u.vaihe==='nouto')vie(u);else{if(u.vaihe){delete u.vaihe;delete u.kyyti}u.tila='kohteessa';ajMuuttui++;talletaAjot()}}
+    if(u.tila==='kyytiin'&&!AJ.tauko)hoidaKyyti(u);
+  }
+  if(document.hidden)return;
+  piirraAjot();if(nyt-listaKlo>400||piirretty!==ajMuuttui){listaKlo=nyt;piirraLista()}piirretty=ajMuuttui;
+  if(Date.now()-ajTalletettu>10000)talletaAjot();
+}
+/* ---- kartalle ---- */
+const VARIT={PE:'#c3161c',EN:'#e07a00',PO:'#0b3fa8'},merkit=new Map();let viivatNyt='';
+function piirraAjot(){
+  const elavat=new Set();
+  for(const u of AJ.y){const c=u.pito?{q:u.pito}:u.r?kohta(u):null;if(!c)continue;elavat.add(u.id);let m=merkit.get(u.id);
+    if(m&&m.kartta!==(vara?vara.m:kartta)){m.pois();m=null}
+    if(!m){m=uusiMerkki(u,c.q);if(!m)continue;merkit.set(u.id,m)}
+    if(u.tila==='kohteessa'){const n=AJ.y.filter(x=>x.tila==='kohteessa'&&x.tid===u.tid).indexOf(u),k=n%8*.785,s=(16+(n>7?14:0))/111195;if(n>0)c.q=[c.q[0]+Math.sin(k)*s,c.q[1]+Math.cos(k)*s*2]}
+    const s=c.q[0].toFixed(6)+c.q[1].toFixed(6);if(m.s!==s){m.s=s;m.siirra(c.q)}
+    if(seuraa===u.id&&!document.hidden){if(vara)vara.m.panTo(c.q,{animate:false});else if(valmis&&!kartta.isMoving())kartta.jumpTo({center:[c.q[1],c.q[0]]})}
+  }
+  for(const[k,m]of merkit)if(!elavat.has(k)){m.pois();merkit.delete(k)}
+  const av=ajMuuttui+'/'+(vara?1:valmis?uusinnat+2:0)+'/'+S.hist[S.i]?.id;if(av===viivatNyt||(!vara&&!valmis))return;
+  const v=AJ.y.filter(u=>u.r);
+  if(vara){vara.ajot||=L.layerGroup().addTo(vara.m);vara.ajot.clearLayers();for(const u of v)L.polyline(u.r.map(q=>[q[0],q[1]]),{color:VARIT[YKSIKOT[u.y].r],weight:4,opacity:.75,interactive:false}).addTo(vara.ajot);viivatNyt=av}
+  else{const s=kartta.getSource('ajot');if(!s)return;s.setData({type:'FeatureCollection',features:v.flatMap(u=>{const o=[];let g=null;for(let i=1;i<u.r.length;i++){const oma=!TIELAJI.includes(u.r[i][6]);if(!g||g.properties.m!==oma){g={type:'Feature',properties:{c:VARIT[YKSIKOT[u.y].r],m:oma},geometry:{type:'LineString',coordinates:[[u.r[i-1][1],u.r[i-1][0]]]}};o.push(g)}g.geometry.coordinates.push([u.r[i][1],u.r[i][0]])}return o})});viivatNyt=av}
+}
+function uusiMerkki(u,q){
+  const h=`<div class="yks" style="background:${VARIT[YKSIKOT[u.y].r]}">${u.y}</div>`;
+  if(vara){const m=L.marker(q,{keyboard:false,zIndexOffset:2000,icon:L.divIcon({className:'',html:h,iconSize:[40,26],iconAnchor:[20,13]})}).on('click',()=>seuraaYks(u.id)).addTo(vara.m);return{kartta:vara.m,siirra:q=>m.setLatLng(q),pois:()=>m.remove()}}
+  if(!kartta)return null;const e=document.createElement('div');e.innerHTML=h;e.style.cursor='pointer';e.onclick=x=>{x.stopPropagation();seuraaYks(u.id)};
+  const m=new maplibregl.Marker({element:e}).setLngLat([q[1],q[0]]).addTo(kartta);return{kartta,siirra:q=>m.setLngLat([q[1],q[0]]),pois:()=>{try{m.remove()}catch{}}};
+}
+function seuraaYks(id){const u=AJ.y.find(x=>x.id===id);seuraa=seuraa===id?null:id;if(seuraa&&u?.r&&!vara&&valmis&&kartta.getZoom()<13)kartta.jumpTo({zoom:14.5});if(seuraa&&innerWidth<900)scrollTo({top:0});ajMuuttui++}
+/* ---- lista ---- */
+const kestoT=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?h+' h '+m+' min':m?m+' min'+(m<10?' '+s%60+' s':''):s+' s'},kmT=m=>(m/1000).toFixed(m<10000?1:0).replace('.',',')+' km';
+function tilat(u){
+  if(u.tila==='kyytiin'){const v=AJ.y.find(v=>v.kyyti===u.id);return'Laskeutunut '+kmT(u.jm)+' päähän. '+(v?YKSIKOT[v.y].n+' hakee miehistön.':'Miehistö odottaa kyytiä.')}
+  if(u.tila==='haku')return u.vaihe?'Hakee kopterin miehistöä':u.paluu?'Palaa, haetaan reittiä':'Haetaan reittiä';if(u.tila==='vika')return u.vika||VIAT.verkko;
+  if(u.tila==='kohteessa')return(u.vajaa>40?'Pysähtyi '+(u.vajaa<950?u.vajaa+' m':(u.vajaa/1000).toFixed(1).replace('.',',')+' km')+' päähän kohteesta. Kulki ':'Kohteessa. Kulki ')+kmT(u.matka||0)+' ajassa '+kestoT(u.r[u.r.length-1][2]+(u.lisaT||0))+'.'+(u.huom?' '+u.huom:'');
+  const c=kohta(u);if(AJ.klo<u.t0)return(u.vpk&&!u.paluu?'Miehistö tulee asemalle':'Lähtee')+', '+kestoT(u.t0-AJ.klo)+'. Matka '+kmT(u.matka||0)+'.';
+  const v=Math.round(c.v)+' km/h',a=(u.paluu?'Asemalla ':'Perillä ')+kestoT(c.jalj)+' päästä. ',k=KARRY.includes(u.y);
+  return (u.vaihe==='nouto'?'Hakee kopterin miehistöä. ':u.vaihe==='vie'?'Vie kopterin miehistöä. ':'')+a+({kyyti:'Miehistö kyydissä, '+v+'.',polku:v+' pyörätietä pitkin.',vastaan:v+' yksisuuntaista vastaan.',lossi:'Lossilla.',jalan:'Loppumatka jalan.',maasto:v+' maastossa.',lasku:k?'Puretaan kärrystä.':'Vene vesille.',vesi:v+' vesillä.',ilma:v+' ilmassa.'}[c.laji]||(v+(c.raj?', rajoitus '+c.raj:'')+'.'+(c.katu?' '+c.katu+'.':'')));
+}
+let listaRak='';
+function piirraLista(){
+  const l=$('ajolista'),rak=AJ.y.map(u=>u.id+u.tila+!!u.paluu+(seuraa===u.id)).join();
+  $('ajokello').hidden=!AJ.y.length;
+  if(rak!==listaRak){listaRak=rak;l.replaceChildren();for(const u of AJ.y){const e=document.createElement('div');e.className='ajorivi';const t=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small'),x=document.createElement('span');b.textContent=YKSIKOT[u.y].n;s.textContent=u.asn+(u.os?', '+u.os:'');x.dataset.u=u.id;t.append(b,s,x);const n1=document.createElement('button'),n2=document.createElement('button');n1.textContent=seuraa===u.id?'Lopeta seuranta':'Seuraa';n1.type=n2.type='button';n1.hidden=!u.r;n1.onclick=()=>seuraaYks(u.id);n2.textContent=u.paluu?'Poista':u.r?'Palauta':'Peru';n2.onclick=()=>u.paluu?poistaYks(u):palauta(u);e.append(t,n1,n2);l.append(e)}}
+  for(const x of l.querySelectorAll('[data-u]')){const u=AJ.y.find(q=>q.id===x.dataset.u);if(u){const t=tilat(u);if(x.textContent!==t)x.textContent=t}}
+  for(const b of $('ajonopeus').children)b.setAttribute('aria-pressed',b.dataset.x==='0'?AJ.tauko:!AJ.tauko&&+b.dataset.x===AJ.x);
+}
+let ajoViestiA;const ajoViesti=m=>{clearTimeout(ajoViestiA);$('ajoviesti').textContent=m||'';if(m)ajoViestiA=setTimeout(()=>{$('ajoviesti').textContent=''},8000)};
+$('ajoform').onsubmit=e=>{e.preventDefault();ajoViesti('');laheta1(S.hist[S.i],$('ajoyks').value,$('ajohaly').checked)};
+$('ajoehdotus').onclick=()=>{const t=S.hist[S.i];ajoViesti('');if(!t)return;for(const y of t.yks)for(let i=0;i<Math.min(y.n,6);i++)laheta1(t,y.id,$('ajohaly').checked)};
+$('ajopalauta').onclick=()=>{for(const u of [...AJ.y])if(!u.paluu)palauta(u)};
+$('ajonopeus').onclick=e=>{const x=e.target.dataset.x;if(x==null)return;if(x==='0')AJ.tauko=!AJ.tauko;else{AJ.tauko=false;AJ.x=+x}ajMuuttui++;talletaAjot()};
+let ajoTeht='';
+function piirraAjoOsa(t){ // kutsutaan kun tehtävä vaihtuu tai paljastetaan
+  $('ajo').hidden=!ULKONA;if(!ULKONA)return;$('ajoehdotus').hidden=!t.nahty;$('ajovihje').hidden=t.nahty;
+  if(ajoTeht!==t.id){ajoTeht=t.id;if(t.nahty)$('ajohaly').checked=['A','B'].includes(t.kiir);else $('ajohaly').checked=true}
+}
+function kaynnistaAjot(){
+  if(!ULKONA)return;$('ajoyks').innerHTML=RYHMAT.map(r=>`<optgroup label="${KALUSTO[r][0]}">${KALUSTO[r][1].map(y=>`<option value="${y[0]}">${y[1]}</option>`).join('')}</optgroup>`).join('');$('ajoyks').value='SA';
+  lueAjot();viimeksi=performance.now();setInterval(tikki,100);addEventListener('pagehide',talletaAjot);document.addEventListener('visibilitychange',()=>{if(document.hidden)talletaAjot()});
+  addEventListener('online',()=>{for(const u of AJ.y)if(u.tila==='vika')u.uusinta=0});
+}
+
 async function aloita(d){
   aloitaTili();const x=d&&Array.isArray(d.hist)?d:lue(avain());S=siisti(x);
   if(x)try{localStorage.setItem(avain()+'-vara',JSON.stringify(S))}catch{}
   luoKartta();kalut();piirra();
   if(ULKONA)await Promise.race([paivitaOmat(),uni(1500)]);
   if(S.hist[S.i]){if(ULKONA)varalla=valmistele()}else await uusi();
-  yhdista();kaynnistaTili();
+  yhdista();kaynnistaTili();kaynnistaAjot();
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
 hot?.ready?hot.ready(aloita):aloita(hot?.data);
