@@ -1,5 +1,5 @@
 /* Peli auki ilman nettiä. Sivu haetaan verkosta kun se onnistuu nopeasti, muuten laitteelta. Karttalaatat hoitaa peli itse. */
-const V = 'peli-6', KUORI = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png'];
+const V = 'peli-9', KUORI = ['./', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(V).then(c => Promise.allSettled(KUORI.map(u => c.add(new Request(u, { cache: 'reload' }))))));
